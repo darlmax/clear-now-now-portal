@@ -1,26 +1,55 @@
 @import "tailwindcss";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
+@theme {
+  --color-navy: #0a1f3d;
+  --color-navy-2: #14305a;
+  --color-green: #00a65a;
+  --color-green-2: #2bd38a;
+  --color-amber: #ffb020;
+  --color-sea: #1d5fa8;
+  --color-ink-2: #4a5a72;
+  --color-line: #dde3ec;
+  --color-mist: #f3f5f8;
+  --color-danger: #c62828;
+  --font-sans: var(--font-jakarta), system-ui, sans-serif;
+  --font-display: var(--font-archivo), system-ui, sans-serif;
 }
 
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+html {
+  color-scheme: light;
 }
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
-}
-
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  background: #fff;
+  color: var(--color-navy);
+}
+
+@utility btn {
+  @apply inline-flex items-center justify-center gap-2 rounded-xl px-5 py-3 text-[15px] font-bold transition disabled:opacity-50 disabled:cursor-not-allowed;
+}
+@utility btn-primary {
+  @apply btn bg-green text-white hover:bg-[#00924f];
+}
+@utility btn-amber {
+  @apply btn bg-amber text-navy hover:bg-[#f5a300];
+}
+@utility btn-navy {
+  @apply btn bg-navy text-white hover:bg-navy-2;
+}
+@utility btn-ghost {
+  @apply btn border border-line bg-white text-navy hover:bg-mist;
+}
+@utility card {
+  @apply rounded-2xl border border-line bg-white;
+}
+@utility field {
+  @apply flex flex-col gap-1.5 text-sm font-semibold;
+}
+@utility input {
+  @apply w-full rounded-xl border border-line bg-white px-3.5 py-2.5 text-[15px] font-normal text-navy outline-none focus:border-sea focus:ring-2 focus:ring-sea/20;
+}
+@utility label-muted {
+  @apply text-xs font-bold uppercase tracking-wider text-ink-2;
+}
+@utility wordmark {
+  @apply font-display font-extrabold italic tracking-tight;
 }

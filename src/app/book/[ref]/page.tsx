@@ -1,0 +1,42 @@
+import { notFound, redirect } from "next/navigation";
+import { BookForm } from "@/components/BookForm";
+import { requireUser } from "@/lib/auth";
+import { db } from "@/lib/db";
+import { date, ngn } from "@/lib/format";
+import { SERVICE_LABEL } from "@/lib/stages";
+
+export const metadata = { title: "Book your quote" };
+
+export default async function BookPage({ params }: { params: Promise<{ ref: string }> }) {
+  const { ref } = await params;
+  const user = await requireUser(`/book/${ref}`);
+  const q = await db.get("quotes", { ref });
+  if (!q) notFound();
+  const existing = await db.get("shipments", { quote_id: q.id });
+  if (existing) redirect(`/shipments/${existing.id}`);
+  const zone = await db.get("delivery_zones", { id: q.input.delivery_zone_id });
+  return (
+    <div className="mx-auto max-w-2xl px-4 py-8 sm:py-12">
+      <p className="label-muted">Book quote {q.ref}</p>
+      <h1 className="mt-1 text-3xl font-extrabold tracking-tight">Confirm the importer and the car</h1>
+      <div className="card mt-6 flex flex-wrap items-center justify-between gap-3 bg-mist p-4">
+        <div>
+          <p className="font-extrabold">
+            {q.input.year} {q.input.make} {q.input.model}
+          </p>
+          <p className="text-sm text-ink-2">
+            {SERVICE_LABEL[q.input.service]} · {q.input.method === "roro" ? "RoRo" : "Container"} · held until {date(q.expires_at)}
+          </p>
+        </div>
+        <p className="text-2xl font-extrabold">{ngn(q.total_ngn)}</p>
+      </div>
+      <div className="card mt-4 p-5">
+        <BookForm
+          quoteRef={q.ref}
+          full={q.input.service === "full"}
+          defaults={{ name: user.full_name, phone: user.phone, vin: q.input.vin, zone: zone?.name ?? "" }}
+        />
+      </div>
+    </div>
+  );
+}
