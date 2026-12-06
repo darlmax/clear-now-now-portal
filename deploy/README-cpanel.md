@@ -95,6 +95,21 @@ The panel made a folder `public_html/staging` in Part 4.
 2. Upload `clear-now-now-staging-static-assets.zip` there and **Extract** it in place.
 3. You should now have `public_html/staging/_next/static/...`.
 
+## Part 5b. Stop WordPress catching the portal's pages (2 minutes)
+
+The main dataplex.com.ng site runs WordPress, and its rules send any address it doesn't know, such as `/staging/login`, to WordPress's "Page Not Found". This step tells the server to leave the `staging` folder alone.
+
+1. In **File Manager**, open `public_html/staging` and turn on **Show hidden files**.
+2. Right-click `.htaccess` and choose **Edit**. It already has lines between `CLOUDLINUX PASSENGER CONFIGURATION BEGIN` and `END`. Don't change those.
+3. Go to the very bottom, add these two lines, and **Save**:
+
+   ```
+   # Keep WordPress rewrites out of the portal
+   RewriteEngine Off
+   ```
+
+4. In **Setup Node.js App**, click **Restart** on the app.
+
 ## Part 6. Check it works (2 minutes)
 
 1. Open **https://dataplex.com.ng/staging**. You should see the Clear Now Now home page, with an orange bar saying payments are simulated.
@@ -163,5 +178,6 @@ Each time: open **Setup Node.js App**, click the pencil on the app, **Add variab
 
 - **The page shows an error or "Incomplete response":** in Setup Node.js App check Node is 20 or newer, then click Restart. The app folder has a log file (often `stderr.log`) that names the problem.
 - **The page has no styling:** redo Part 5.
+- **`/staging/login` or `/staging/signup` shows the Dataplex "Page Not Found":** redo Part 5b. If the panel rewrote `.htaccess` after you edited the app, the two lines may be gone.
 - **System check says the database has a problem:** check `DB_NAME`, `DB_USER` and `DB_PASSWORD` match Part 1 exactly, including the `dataplex_` part. Then Restart.
 - **Emails don't arrive:** check the mailbox password, and look in spam. The message log on the System check page shows the reason for any failure.
