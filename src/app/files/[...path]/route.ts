@@ -13,7 +13,7 @@ export async function GET(req: Request, { params }: { params: Promise<{ path: st
   const parts = (await params).path;
   const key = parts.join("/");
   const user = await getUser();
-  if (!user) return NextResponse.redirect(new URL(`/login?next=/files/${key}`, req.url));
+  if (!user) return NextResponse.redirect(new URL(`${process.env.NEXT_PUBLIC_BASE_PATH || ""}/login?next=/files/${key}`, req.url));
 
   if (parts[0] === "seed") {
     // Demo placeholder for seeded proof

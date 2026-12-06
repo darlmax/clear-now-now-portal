@@ -29,7 +29,7 @@ export async function saveUpload(shipmentId: string, file: File): Promise<{ path
 
 /** A link the signed-in user can open. Access is checked by /files before serving. */
 export function fileHref(p: string | null) {
-  return p ? `/files/${p}` : null;
+  return p ? `${process.env.NEXT_PUBLIC_BASE_PATH || ""}/files/${p}` : null;
 }
 
 export async function signedUrl(p: string) {

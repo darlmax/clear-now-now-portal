@@ -1,0 +1,11 @@
+export const SITE_URL = "";
+export const SUPABASE_URL = "";
+export const SUPABASE_ANON_KEY = "";
+export const SUPABASE_SERVICE_ROLE_KEY = "";
+export const DEMO_MODE = true;
+export const PUBLIC_DEMO_MODE = true;
+export const PAYSTACK_SECRET_KEY = "";
+export const TERMII_API_KEY = "";
+export const TERMII_SENDER_ID = "ClearNowNow";
+export const RESEND_API_KEY = "";
+export const EMAIL_FROM = "Clear Now Now <updates@example.com>";

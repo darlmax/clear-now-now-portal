@@ -1,0 +1,18 @@
+@import "../../src/app/globals.css";
+@source "../../src";
+@source "./";
+
+:root {
+  --font-jakarta: "Plus Jakarta Sans";
+  --font-archivo: "Archivo";
+}
+html,
+body,
+#root {
+  min-height: 100%;
+}
+@keyframes cnn-in {
+  from { transform: translateY(12px); opacity: 0; }
+  to { transform: none; opacity: 1; }
+}
+.cnn-toast { animation: cnn-in 0.25s ease-out; }

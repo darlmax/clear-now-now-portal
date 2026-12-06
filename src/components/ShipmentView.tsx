@@ -1,6 +1,6 @@
 import { payAction } from "@/app/actions/shipment";
 import { date, dateTime, daysBetween, ngn } from "@/lib/format";
-import { proofHref } from "@/lib/links";
+import { BASE_PATH, proofHref } from "@/lib/links";
 import type { ShipmentBundle } from "@/lib/portal";
 import { DOC_CHECKLIST, PAY_STAGES, SERVICE_LABEL, stagesFor } from "@/lib/stages";
 import type { Profile, Shipment } from "@/lib/types";
@@ -276,7 +276,7 @@ export function Summary({ s, b }: { s: Shipment; b: ShipmentBundle }) {
           <>
             <dt className="text-ink-2">Quote</dt>
             <dd className="font-semibold">
-              <a className="text-sea underline" href={`/quote/${b.quote.ref}`}>
+              <a className="text-sea underline" href={`${BASE_PATH}/quote/${b.quote.ref}`}>
                 {b.quote.ref}
               </a>{" "}
               · {ngn(b.quote.total_ngn)}
