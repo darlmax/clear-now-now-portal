@@ -2,7 +2,7 @@
 import { redirect } from "next/navigation";
 import { requireUser } from "@/lib/auth";
 import { db, nowIso, uid } from "@/lib/db";
-import { notifyCustomer } from "@/lib/notify";
+import { notifyCustomer, notifyStaff } from "@/lib/notify";
 import { nextShipmentRef } from "@/lib/portal";
 
 export async function bookAction(_: { error?: string } | undefined, fd: FormData): Promise<{ error?: string } | undefined> {
@@ -24,12 +24,13 @@ export async function bookAction(_: { error?: string } | undefined, fd: FormData
   if (q.input.service === "full" && address.length < 8) return { error: "Enter the full delivery address." };
   if (!fd.get("agree")) return { error: "Please confirm the terms to book." };
 
+  const shipRef = await nextShipmentRef();
   const id = uid();
   const now = nowIso();
   await db.update("quotes", { id: q.id }, { user_id: user.id });
   await db.insert("shipments", {
     id,
-    ref: await nextShipmentRef(),
+    ref: shipRef,
     user_id: user.id,
     quote_id: q.id,
     service: q.input.service,
@@ -45,6 +46,13 @@ export async function bookAction(_: { error?: string } | undefined, fd: FormData
     vessel: null,
     eta: null,
     arrived_at: null,
+    firm_lines: null,
+    firm_total_ngn: null,
+    firm_status: "none",
+    firm_note: null,
+    firm_sent_at: null,
+    firm_decided_at: null,
+    port_alert_day: 0,
     created_at: now,
     updated_at: now,
   });
@@ -60,5 +68,6 @@ export async function bookAction(_: { error?: string } | undefined, fd: FormData
     created_at: now,
   });
   await notifyCustomer(user.id, "Booking received", `Your ${q.input.year} ${q.input.make} ${q.input.model} is booked. Upload your documents to start the checks.`, `/shipments/${id}`);
+  await notifyStaff("New booking", `${user.full_name} booked a ${q.input.year} ${q.input.make} ${q.input.model} (VIN ${vin}) from quote ${q.ref}, ₦${Math.round(q.total_ngn).toLocaleString()}.`, `/admin/shipments/${id}`);
   redirect(`/shipments/${id}?booked=1`);
 }

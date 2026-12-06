@@ -18,6 +18,13 @@ export type RateBook = {
 
 const r = (n: number) => Math.round(n);
 
+/** Quotes hold for the set days, or until the carrier rate expires if that is sooner (at least 1 day). */
+export function heldDays(days: number, validUntil: string | null, now: Date) {
+  if (!validUntil) return days;
+  const left = Math.floor((new Date(`${validUntil}T23:59:59Z`).getTime() - now.getTime()) / 86_400_000);
+  return Math.max(1, Math.min(days, left));
+}
+
 export function findTowingZone(towing: TowingZone[], zip: string) {
   const p = parseInt(zip.trim().slice(0, 3), 10);
   if (!/^\d{5}$/.test(zip.trim()) || Number.isNaN(p)) return null;
@@ -131,7 +138,7 @@ export function computeQuote(input: QuoteInput, book: RateBook, now = new Date()
     customs_value_usd: customsValueUsd,
     cif_usd: r(cifUsd),
     us_port: zone.us_port,
-    valid_days: s.quote_valid_days ?? 7,
+    valid_days: heldDays(s.quote_valid_days ?? 7, lane.valid_until, now),
   };
 }
 

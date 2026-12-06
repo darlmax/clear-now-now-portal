@@ -1,5 +1,5 @@
 import { LoginForm } from "@/components/AuthForms";
-import { DEMO_MODE } from "@/lib/config";
+import { SEED_DEMO_DATA } from "@/lib/config";
 
 export const metadata = { title: "Sign in" };
 
@@ -10,7 +10,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
       <h1 className="mb-1 text-3xl font-extrabold tracking-tight">Sign in</h1>
       <p className="mb-6 text-ink-2">Track your car and pay your bills.</p>
       <div className="card p-6">
-        <LoginForm next={next} demo={DEMO_MODE} />
+        <LoginForm next={next} demo={SEED_DEMO_DATA} />
       </div>
     </div>
   );

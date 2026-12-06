@@ -1,4 +1,4 @@
-import { SettingsForm, TableEditor } from "@/components/RateEditors";
+import { FxFetchButton, SettingsForm, TableEditor } from "@/components/RateEditors";
 import { db } from "@/lib/db";
 
 export const metadata = { title: "Admin · Quote rates" };
@@ -21,6 +21,8 @@ export default async function RatesPage() {
     db.list("delivery_zones", { order: ["sort", "asc"] }),
     db.list("reference_values", { order: ["make", "asc"] }),
   ]);
+  const today = new Date().toISOString().slice(0, 10);
+  const expired = freight.filter((f) => f.valid_until && f.valid_until < today);
   const ports = Array.from(new Set([...freight.map((f) => f.us_port), ...towing.map((t) => t.us_port)])).sort();
   return (
     <div className="mx-auto flex max-w-6xl flex-col gap-6 px-4 py-8">
@@ -31,7 +33,19 @@ export default async function RatesPage() {
           licensed agent confirm anything marked VERIFY before quoting a client.
         </p>
       </div>
+      {expired.length > 0 && (
+        <p className="rounded-xl bg-amber/15 px-4 py-3 text-sm font-semibold">
+          {expired.length} freight rate{expired.length > 1 ? "s have" : " has"} passed its valid-until date ({expired.map((f) => `${f.us_port} ${f.method} ${f.size_class}`).join(", ")}). Quotes on these lanes hold for 1 day only until you enter a new carrier rate.
+        </p>
+      )}
       <Section title="Rates, fees and exchange rate" note="Update the Customs exchange rate daily. Duty lines follow the Customs formula: duty, surcharge, levy, ECOWAS, processing, green tax, then VAT on the total.">
+        <div className="mb-4 rounded-xl bg-mist p-3">
+          <FxFetchButton />
+          <p className="mt-2 text-xs text-ink-2">
+            Pulls today&apos;s US$ to naira market rate. Customs sets its own rate through the CBN and has no public feed, so check it against the rate on a recent PAAR. Set &quot;Update the
+            exchange rate daily&quot; to 1 to do this automatically each morning.
+          </p>
+        </div>
         <SettingsForm rows={settings} />
       </Section>
       <Section title="Ocean freight" note="Per car, US port to Lagos. Container rows are our share of a box. Set a valid-until date from the carrier's quote.">

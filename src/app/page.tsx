@@ -41,7 +41,7 @@ export default function Home() {
               From a US car lot to your door in Nigeria.
             </h1>
             <p className="mt-5 max-w-xl text-lg text-white/80">
-              You bought the car. We ship it, clear it through Customs under a licensed agent, and deliver it to your door. Every stage tracked, every naira backed by a
+              You bought the car. We ship it, clear it through Customs with our licensed customs agent, and deliver it to your door. Every stage tracked, every naira backed by a
               receipt.
             </p>
             <div className="mt-8 flex flex-wrap gap-3">

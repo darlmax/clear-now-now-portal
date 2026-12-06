@@ -1,7 +1,7 @@
 import "server-only";
 import { db, nowIso, uid } from "./db";
 import type { RateBook } from "./quote";
-import type { Profile, Quote, QuoteResult, QuoteInput, Shipment } from "./types";
+import type { Profile, Quote, QuoteInput, QuoteLine, QuoteResult, Shipment } from "./types";
 
 export async function getRateBook(): Promise<RateBook> {
   const [settings, freight, towing, delivery, refs] = await Promise.all([
@@ -42,7 +42,7 @@ export async function saveQuote(input: QuoteInput, result: Extract<QuoteResult, 
 export async function nextShipmentRef() {
   const year = new Date().getFullYear();
   const rows = await db.list("shipments");
-  const n = rows.filter((r) => r.ref.startsWith(`CNN-${year}-`)).length + 1;
+  const n = rows.reduce((m, r) => (r.ref.startsWith(`CNN-${year}-`) ? Math.max(m, Number(r.ref.slice(9)) || 0) : m), 0) + 1;
   return `CNN-${year}-${String(n).padStart(6, "0")}`;
 }
 
@@ -70,4 +70,9 @@ export type ShipmentBundle = Awaited<ReturnType<typeof loadShipmentBundle>>;
 
 export async function touchShipment(id: string, patch: Partial<Shipment> = {}) {
   await db.update("shipments", { id }, { ...patch, updated_at: nowIso() });
+}
+
+/** The lines the client is held to: the accepted firm quote from stage 3, else the instant quote. */
+export function baselineLines(s: Shipment, quoteLines: QuoteLine[] | undefined) {
+  return s.firm_status === "accepted" && s.firm_lines ? s.firm_lines : quoteLines ?? [];
 }

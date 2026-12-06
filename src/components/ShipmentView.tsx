@@ -1,6 +1,7 @@
-import { payAction } from "@/app/actions/shipment";
+import Link from "next/link";
+import { firmQuoteDecisionAction, payAction } from "@/app/actions/shipment";
 import { date, dateTime, daysBetween, ngn } from "@/lib/format";
-import { proofHref } from "@/lib/links";
+import { BASE_PATH, proofHref } from "@/lib/links";
 import type { ShipmentBundle } from "@/lib/portal";
 import { DOC_CHECKLIST, PAY_STAGES, SERVICE_LABEL, stagesFor } from "@/lib/stages";
 import type { Profile, Shipment } from "@/lib/types";
@@ -70,7 +71,14 @@ export function PaymentsPanel({ b, canPay }: { b: ShipmentBundle; canPay: boolea
                 <button className="btn-amber !py-2">Pay now</button>
               </form>
             )}
-            {p.status === "paid" && <span className="rounded-full bg-green/10 px-2.5 py-1 text-xs font-bold text-green">Paid</span>}
+            {p.status === "paid" && (
+              <span className="flex items-center gap-2">
+                <span className="rounded-full bg-green/10 px-2.5 py-1 text-xs font-bold text-green">Paid</span>
+                <Link href={`/shipments/${p.shipment_id}/receipt/${p.id}`} className="text-xs font-bold text-sea underline">
+                  Receipt
+                </Link>
+              </span>
+            )}
           </li>
         ))}
       </ul>
@@ -152,7 +160,8 @@ export function StageTimeline({ s, b }: { s: Shipment; b: ShipmentBundle }) {
 
 export function QuoteVsActual({ s, b }: { s: Shipment; b: ShipmentBundle }) {
   if (!b.quote || s.current_stage < 3) return null;
-  const rows = b.quote.lines.map((l) => ({ l, a: b.actuals.find((x) => x.line_key === l.key) }));
+  const firm = s.firm_status === "accepted" && s.firm_lines;
+  const rows = (firm ? s.firm_lines! : b.quote.lines).map((l) => ({ l, a: b.actuals.find((x) => x.line_key === l.key) }));
   const billed = rows.filter((r) => r.a);
   const diff = billed.reduce((acc, r) => acc + (r.a!.amount_ngn - r.l.ngn), 0);
   return (
@@ -169,7 +178,7 @@ export function QuoteVsActual({ s, b }: { s: Shipment; b: ShipmentBundle }) {
           <thead>
             <tr className="text-left text-xs text-ink-2">
               <th className="py-1.5 font-bold">Line</th>
-              <th className="py-1.5 text-right font-bold">Quoted</th>
+              <th className="py-1.5 text-right font-bold">{firm ? "Firm quote" : "Quoted"}</th>
               <th className="py-1.5 text-right font-bold">Actual</th>
               <th className="py-1.5 text-right font-bold">Receipt</th>
             </tr>
@@ -276,7 +285,7 @@ export function Summary({ s, b }: { s: Shipment; b: ShipmentBundle }) {
           <>
             <dt className="text-ink-2">Quote</dt>
             <dd className="font-semibold">
-              <a className="text-sea underline" href={`/quote/${b.quote.ref}`}>
+              <a className="text-sea underline" href={`${BASE_PATH}/quote/${b.quote.ref}`}>
                 {b.quote.ref}
               </a>{" "}
               · {ngn(b.quote.total_ngn)}
@@ -284,6 +293,67 @@ export function Summary({ s, b }: { s: Shipment; b: ShipmentBundle }) {
           </>
         )}
       </dl>
+    </section>
+  );
+}
+
+/** Stage 3: the re-priced firm quote, shown to the client with accept / decline when it moved more than the threshold. */
+export function FirmQuotePanel({ s, b, canDecide }: { s: Shipment; b: ShipmentBundle; canDecide: boolean }) {
+  if (!b.quote || !s.firm_lines || s.firm_status === "none") return null;
+  if (s.firm_status === "accepted" && s.current_stage >= 3) return null;
+  const total = s.firm_total_ngn ?? 0;
+  const pct = b.quote.total_ngn ? ((total - b.quote.total_ngn) / b.quote.total_ngn) * 100 : 0;
+  const tone = s.firm_status === "awaiting_client" ? "border-amber ring-2 ring-amber/30" : s.firm_status === "declined" ? "border-danger" : "border-green";
+  return (
+    <section className={`card p-5 ${tone}`}>
+      <h2 className="text-lg font-extrabold">Your firm quote</h2>
+      <p className="mb-3 text-sm text-ink-2">
+        We re-priced your file after checking your documents. {s.firm_status === "awaiting_client" && "The total moved more than 5% from your instant quote, so we need your OK before payment 1."}
+        {s.firm_status === "accepted" && "Confirmed."}
+        {s.firm_status === "declined" && "You declined this figure. Our team will contact you."}
+      </p>
+      {s.firm_note && <p className="mb-3 rounded-lg bg-mist px-3 py-2 text-sm">{s.firm_note}</p>}
+      <div className="overflow-x-auto">
+        <table className="w-full text-xs sm:text-sm">
+          <thead>
+            <tr className="text-left text-xs text-ink-2">
+              <th className="py-1.5 font-bold">Line</th>
+              <th className="py-1.5 text-right font-bold">Instant quote</th>
+              <th className="py-1.5 text-right font-bold">Firm quote</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-line">
+            {s.firm_lines.map((l) => {
+              const was = b.quote!.lines.find((x) => x.key === l.key)?.ngn ?? 0;
+              return (
+                <tr key={l.key}>
+                  <td className="py-2 pr-2">{l.label}</td>
+                  <td className="py-2 text-right text-ink-2">{ngn(was)}</td>
+                  <td className={`py-2 text-right font-bold ${l.ngn > was ? "text-danger" : l.ngn < was ? "text-green" : ""}`}>{ngn(l.ngn)}</td>
+                </tr>
+              );
+            })}
+            <tr className="font-extrabold">
+              <td className="py-2">Total</td>
+              <td className="py-2 text-right">{ngn(b.quote.total_ngn)}</td>
+              <td className="py-2 text-right">
+                {ngn(total)} <span className="text-xs">({pct >= 0 ? "+" : ""}{pct.toFixed(1)}%)</span>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      {canDecide && s.firm_status === "awaiting_client" && (
+        <form action={firmQuoteDecisionAction} className="mt-4 flex flex-wrap gap-2">
+          <input type="hidden" name="shipment_id" value={s.id} />
+          <button name="decision" value="accept" className="btn-primary">
+            Accept firm quote
+          </button>
+          <button name="decision" value="decline" className="btn-ghost">
+            Decline and talk to us
+          </button>
+        </form>
+      )}
     </section>
   );
 }

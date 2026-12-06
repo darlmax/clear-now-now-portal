@@ -1,6 +1,6 @@
 "use client";
 import { useActionState, useState, useTransition } from "react";
-import { saveSettingsAction, saveTableAction } from "@/app/actions/admin";
+import { fetchFxAction, saveSettingsAction, saveTableAction } from "@/app/actions/admin";
 import type { RateSetting } from "@/lib/types";
 
 export function SettingsForm({ rows }: { rows: RateSetting[] }) {
@@ -96,5 +96,18 @@ export function TableEditor({ table, cols, initial }: { table: string; cols: Col
         {msg?.ok && <span className="text-sm font-semibold text-green">{msg.ok}</span>}
       </div>
     </div>
+  );
+}
+
+export function FxFetchButton() {
+  const [state, action, pending] = useActionState(fetchFxAction, undefined);
+  return (
+    <form action={action} className="flex flex-wrap items-center gap-3">
+      <button className="btn-ghost !py-2 text-sm" disabled={pending}>
+        {pending ? "Fetching…" : "Use today's market exchange rate"}
+      </button>
+      {state?.error && <span className="text-sm text-danger">{state.error}</span>}
+      {state?.ok && <span className="text-sm font-semibold text-green">{state.ok}</span>}
+    </form>
   );
 }
