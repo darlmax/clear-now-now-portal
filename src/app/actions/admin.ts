@@ -2,7 +2,10 @@
 import { revalidatePath } from "next/cache";
 import { requireAdmin } from "@/lib/auth";
 import { db, nowIso, uid } from "@/lib/db";
-import { notifyCustomer } from "@/lib/notify";
+import { SITE_URL } from "@/lib/config";
+import { updateFxFromFeed } from "@/lib/fx";
+import { notifyCustomer, sendEmail, sendSms, sendWhatsApp } from "@/lib/notify";
+import { markPaid } from "@/lib/payments";
 import { touchShipment } from "@/lib/portal";
 import { PAY_STAGES, stagesFor } from "@/lib/stages";
 import { saveUpload } from "@/lib/storage";
@@ -33,6 +36,8 @@ async function addBill(s: Shipment, pay: PayStage, amount: number, label: string
     reference: "",
     due_at: new Date(Date.now() + days * 86_400_000).toISOString(),
     paid_at: null,
+    method: null,
+    last_reminder_at: null,
     created_at: nowIso(),
   });
 }
@@ -45,6 +50,8 @@ export async function completeStageAction(_: R, fd: FormData): Promise<R> {
   const stages = stagesFor(s.service);
   const next = stages.find((x) => x.no === s.current_stage + 1);
   if (!next) return { error: "All stages are complete." };
+  if (next.no === 3 && s.firm_status !== "accepted")
+    return { error: s.firm_status === "awaiting_client" ? "The client hasn't accepted the firm quote yet." : "Send the firm quote first (the panel above). Stage 3 completes once it is accepted." };
   const proof = file(fd);
   if (!proof) return { error: `Upload the proof for this stage: ${next.proof}.` };
   const note = String(fd.get("note") ?? "").trim();
@@ -156,8 +163,90 @@ export async function markPaidAction(fd: FormData) {
   await requireAdmin();
   const p = await db.get("payments", { id: String(fd.get("payment_id")) });
   if (!p || p.status === "paid") return;
-  await db.update("payments", { id: p.id }, { status: "paid", paid_at: nowIso(), reference: p.reference || `MANUAL-${Date.now()}` });
+  await markPaid(p, "transfer", p.reference || `TRANSFER-${Date.now()}`);
   refresh(p.shipment_id);
+}
+
+/**
+ * Stage 3 re-pricing. Staff enter the checked figures for each line. If the total moves by
+ * more than the set threshold (5%) from the instant quote, the client must accept it in the
+ * portal; otherwise it is confirmed straight away.
+ */
+export async function sendFirmQuoteAction(_: R, fd: FormData): Promise<R> {
+  await requireAdmin();
+  const s = await db.get("shipments", { id: String(fd.get("shipment_id")) });
+  if (!s) return { error: "Shipment not found." };
+  if (s.current_stage >= 3) return { error: "Stage 3 is already complete." };
+  const q = await db.get("quotes", { id: s.quote_id });
+  if (!q) return { error: "The quote for this file is missing." };
+  const lines = [];
+  for (const l of q.lines) {
+    const v = Number(fd.get(`line_${l.key}`));
+    if (!Number.isFinite(v) || v < 0) return { error: `Enter an amount for ${l.label}.` };
+    lines.push({ ...l, ngn: Math.round(v) });
+  }
+  const total = lines.reduce((a, l) => a + l.ngn, 0);
+  const threshold = (await db.get("rate_settings", { key: "reprice_threshold_pct" }))?.value ?? 5;
+  const change = q.total_ngn ? ((total - q.total_ngn) / q.total_ngn) * 100 : 0;
+  const needsOk = Math.abs(change) > Number(threshold);
+  const note = String(fd.get("note") ?? "").trim().slice(0, 1000) || null;
+  await touchShipment(s.id, {
+    firm_lines: lines,
+    firm_total_ngn: total,
+    firm_status: needsOk ? "awaiting_client" : "accepted",
+    firm_note: note,
+    firm_sent_at: nowIso(),
+    firm_decided_at: needsOk ? null : nowIso(),
+  });
+  const pct = `${change >= 0 ? "+" : ""}${change.toFixed(1)}%`;
+  await notifyCustomer(
+    s.user_id,
+    needsOk ? "Please review your firm quote" : "Firm quote confirmed",
+    needsOk
+      ? `${s.ref}: after checking your documents, the total is now ₦${total.toLocaleString()} (${pct} from your instant quote). Please review and accept it before payment 1.`
+      : `${s.ref}: your firm quote is confirmed at ₦${total.toLocaleString()} (${pct} from your instant quote).`,
+    `/shipments/${s.id}`,
+  );
+  refresh(s.id);
+  return { ok: needsOk ? `Sent. The total moved ${pct}, so the client must accept it.` : `Confirmed (${pct}, within ${threshold}%). You can complete stage 3.` };
+}
+
+/* ---------------- Users and roles ---------------- */
+
+export async function setRoleAction(fd: FormData) {
+  const admin = await requireAdmin();
+  const id = String(fd.get("user_id"));
+  const role = fd.get("role") === "admin" ? "admin" : "customer";
+  if (id === admin.id) return; // can't remove your own access by mistake
+  await db.update("profiles", { id }, { role });
+  revalidatePath("/admin/users");
+}
+
+/* ---------------- System checks ---------------- */
+
+export async function testMessageAction(_: R, fd: FormData): Promise<R> {
+  const admin = await requireAdmin();
+  const channel = String(fd.get("channel"));
+  const to = String(fd.get("to") ?? "").trim();
+  if (!to) return { error: "Enter where to send the test." };
+  const text = "Test message from your Clear Now Now portal. If you can read this, it works.";
+  const r =
+    channel === "email"
+      ? await sendEmail(admin.id, to, "Clear Now Now test email", text)
+      : channel === "whatsapp"
+        ? await sendWhatsApp(admin.id, to, { name: admin.full_name.split(" ")[0] || "there", update: text, link: SITE_URL })
+        : await sendSms(admin.id, to, text);
+  revalidatePath("/admin/system");
+  if (r.status === "sent") return { ok: "Sent. Check it arrived." };
+  if (r.status === "simulated") return { ok: "Not sent for real: this channel has no key yet, so it was only logged below." };
+  return { error: `Failed: ${r.detail ?? "unknown error"}` };
+}
+
+export async function fetchFxAction(): Promise<R> {
+  await requireAdmin();
+  const r = await updateFxFromFeed(true);
+  revalidatePath("/admin/rates");
+  return r.ok ? { ok: r.message } : { error: r.message };
 }
 
 export async function recordActualAction(_: R, fd: FormData): Promise<R> {

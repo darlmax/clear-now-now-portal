@@ -1,61 +1,140 @@
 import "server-only";
-import { EMAIL_FROM, RESEND_API_KEY, SITE_URL, TERMII_API_KEY, TERMII_SENDER_ID } from "./config";
+import nodemailer, { type Transporter } from "nodemailer";
+import {
+  EMAIL_FROM,
+  RESEND_API_KEY,
+  SITE_URL,
+  SMTP,
+  STAFF_EMAIL,
+  TERMII_API_KEY,
+  TERMII_BASE_URL,
+  TERMII_SENDER_ID,
+  TERMII_WHATSAPP_DEVICE_ID,
+  TERMII_WHATSAPP_TEMPLATE_ID,
+} from "./config";
 import { db, nowIso, uid } from "./db";
 import type { Notification, Profile } from "./types";
 
-async function log(n: Omit<Notification, "id" | "created_at">) {
-  await db.insert("notifications", { ...n, id: uid(), created_at: nowIso() });
-}
+type Result = { status: Notification["status"]; detail?: string };
 
-async function sms(user: Profile, body: string) {
-  if (!user.phone) return;
-  const to = user.phone.replace(/[^\d]/g, "").replace(/^0/, "234");
-  if (!TERMII_API_KEY) {
-    console.log(`[demo sms] to ${to}: ${body}`);
-    return log({ user_id: user.id, channel: "sms", to, body, status: "simulated" });
-  }
+export const channels = {
+  sms: Boolean(TERMII_API_KEY),
+  whatsapp: Boolean(TERMII_API_KEY && TERMII_WHATSAPP_DEVICE_ID && TERMII_WHATSAPP_TEMPLATE_ID),
+  email: SMTP.host && SMTP.user ? ("smtp" as const) : RESEND_API_KEY ? ("resend" as const) : null,
+};
+
+async function log(n: Omit<Notification, "id" | "created_at">, detail?: string) {
+  if (detail) console.log(`[notify ${n.channel} ${n.status}] ${n.to}: ${detail}`);
   try {
-    // Termii: https://developers.termii.com/messaging-api
-    const res = await fetch("https://v3.api.termii.com/api/sms/send", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ api_key: TERMII_API_KEY, to, from: TERMII_SENDER_ID, sms: body, type: "plain", channel: "generic" }),
-    });
-    await log({ user_id: user.id, channel: "sms", to, body, status: res.ok ? "sent" : "failed" });
-  } catch {
-    await log({ user_id: user.id, channel: "sms", to, body, status: "failed" });
+    await db.insert("notifications", { ...n, body: n.body.slice(0, 4000), id: uid(), created_at: nowIso() });
+  } catch (e) {
+    console.error("notification log failed", e);
   }
 }
 
-async function email(user: Profile, subject: string, body: string) {
-  if (!user.email) return;
-  if (!RESEND_API_KEY) {
-    console.log(`[demo email] to ${user.email}: ${subject}`);
-    return log({ user_id: user.id, channel: "email", to: user.email, body: `${subject}\n\n${body}`, status: "simulated" });
-  }
+/** Nigerian numbers in international form without +, e.g. 2348031234567 */
+export const intlPhone = (p: string) => p.replace(/[^\d]/g, "").replace(/^0/, "234");
+
+async function postJson(url: string, body: object): Promise<Result> {
   try {
-    const res = await fetch("https://api.resend.com/emails", {
-      method: "POST",
-      headers: { "Content-Type": "application/json", Authorization: `Bearer ${RESEND_API_KEY}` },
-      body: JSON.stringify({ from: EMAIL_FROM, to: user.email, subject, text: body }),
-    });
-    await log({ user_id: user.id, channel: "email", to: user.email, body: subject, status: res.ok ? "sent" : "failed" });
-  } catch {
-    await log({ user_id: user.id, channel: "email", to: user.email, body: subject, status: "failed" });
+    const res = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+    const text = await res.text();
+    return res.ok ? { status: "sent", detail: text.slice(0, 300) } : { status: "failed", detail: `${res.status} ${text.slice(0, 300)}` };
+  } catch (e) {
+    return { status: "failed", detail: (e as Error).message };
   }
 }
 
-/** Tell the customer about a change on their file, by SMS and email. Never throws. */
+/** SMS through Termii (https://developers.termii.com/messaging-api). */
+export async function sendSms(userId: string | null, phone: string, body: string): Promise<Result> {
+  const to = intlPhone(phone);
+  if (!to) return { status: "failed", detail: "No phone number" };
+  const r: Result = TERMII_API_KEY
+    ? await postJson(`${TERMII_BASE_URL}/api/sms/send`, { api_key: TERMII_API_KEY, to, from: TERMII_SENDER_ID, sms: body, type: "plain", channel: "generic" })
+    : { status: "simulated" };
+  await log({ user_id: userId, channel: "sms", to, body, status: r.status }, r.detail);
+  return r;
+}
+
+/**
+ * WhatsApp template message through Termii (https://developer.termii.com/templates).
+ * The approved template should have three fields: name, update and link.
+ */
+export async function sendWhatsApp(userId: string | null, phone: string, data: { name: string; update: string; link: string }): Promise<Result> {
+  const to = intlPhone(phone);
+  if (!to) return { status: "failed", detail: "No phone number" };
+  const r: Result = channels.whatsapp
+    ? await postJson(`${TERMII_BASE_URL}/api/send/template`, { api_key: TERMII_API_KEY, phone_number: to, device_id: TERMII_WHATSAPP_DEVICE_ID, template_id: TERMII_WHATSAPP_TEMPLATE_ID, data })
+    : { status: "simulated" };
+  await log({ user_id: userId, channel: "whatsapp", to, body: `${data.update} ${data.link}`, status: r.status }, r.detail);
+  return r;
+}
+
+const g = globalThis as unknown as { __cnnMail?: Transporter };
+function smtp() {
+  g.__cnnMail ??= nodemailer.createTransport({
+    host: SMTP.host,
+    port: SMTP.port,
+    secure: SMTP.port === 465,
+    auth: { user: SMTP.user, pass: SMTP.pass },
+  });
+  return g.__cnnMail;
+}
+
+/** Email through your hosting mailbox (SMTP) or Resend. */
+export async function sendEmail(userId: string | null, to: string, subject: string, text: string, opts: { private?: boolean } = {}): Promise<Result> {
+  if (!to) return { status: "failed", detail: "No email address" };
+  let r: Result = { status: "simulated" };
+  if (channels.email === "smtp") {
+    try {
+      const info = await smtp().sendMail({ from: EMAIL_FROM, to, subject, text });
+      r = { status: "sent", detail: info.messageId };
+    } catch (e) {
+      r = { status: "failed", detail: (e as Error).message };
+    }
+  } else if (channels.email === "resend") {
+    try {
+      const res = await fetch("https://api.resend.com/emails", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${RESEND_API_KEY}` },
+        body: JSON.stringify({ from: EMAIL_FROM, to, subject, text }),
+      });
+      r = res.ok ? { status: "sent" } : { status: "failed", detail: `${res.status} ${(await res.text()).slice(0, 300)}` };
+    } catch (e) {
+      r = { status: "failed", detail: (e as Error).message };
+    }
+  }
+  // Private emails (password links) are only kept in the log while email is simulated, so you can test without a mailbox.
+  const body = opts.private && r.status !== "simulated" ? `${subject}\n\n(contents hidden: contains a private link)` : `${subject}\n\n${text}`;
+  await log({ user_id: userId, channel: "email", to, body, status: r.status }, r.detail);
+  return r;
+}
+
+/** Tell the customer about a change on their file, by SMS, WhatsApp and email. Never throws. */
 export async function notifyCustomer(userId: string, subject: string, text: string, link: string) {
   try {
     const user = await db.get("profiles", { id: userId });
     if (!user) return;
     const url = `${SITE_URL}${link}`;
     await Promise.all([
-      sms(user, `Clear Now Now: ${text} ${url}`),
-      email(user, `Clear Now Now: ${subject}`, `Hello ${user.full_name},\n\n${text}\n\nSee your file: ${url}\n\nClear Now Now · Ship · Clear · Deliver`),
+      user.phone ? sendSms(user.id, user.phone, `Clear Now Now: ${text} ${url}`.slice(0, 600)) : null,
+      user.phone ? sendWhatsApp(user.id, user.phone, { name: firstName(user), update: text, link: url }) : null,
+      sendEmail(user.id, user.email, `Clear Now Now: ${subject}`, `Hello ${user.full_name},\n\n${text}\n\nSee your file: ${url}\n\nClear Now Now · Ship · Clear · Deliver`),
     ]);
   } catch (e) {
     console.error("notify failed", e);
+  }
+}
+
+const firstName = (u: Profile) => u.full_name.split(/\s+/)[0] || "there";
+
+/** Email the team (STAFF_EMAIL, or every admin) about client activity. Never throws. */
+export async function notifyStaff(subject: string, text: string, link: string) {
+  try {
+    const to = STAFF_EMAIL ? [STAFF_EMAIL] : (await db.list("profiles", { where: { role: "admin" } })).map((p) => p.email);
+    const url = `${SITE_URL}${link}`;
+    await Promise.all(to.map((addr) => sendEmail(null, addr, `[Clear Now Now staff] ${subject}`, `${text}\n\nOpen the file: ${url}`)));
+  } catch (e) {
+    console.error("staff notify failed", e);
   }
 }

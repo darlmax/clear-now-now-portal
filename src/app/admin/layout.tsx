@@ -14,6 +14,12 @@ export default async function AdminLayout({ children }: { children: React.ReactN
           <Link href="/admin/rates" className="rounded-lg px-3 py-2 hover:bg-white">
             Quote rate tables
           </Link>
+          <Link href="/admin/users" className="rounded-lg px-3 py-2 hover:bg-white">
+            Users
+          </Link>
+          <Link href="/admin/system" className="rounded-lg px-3 py-2 hover:bg-white">
+            System check
+          </Link>
         </nav>
       </div>
       {children}

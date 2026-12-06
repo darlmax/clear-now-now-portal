@@ -2,18 +2,18 @@ import fs from "node:fs";
 import path from "node:path";
 import { NextResponse } from "next/server";
 import { getUser } from "@/lib/auth";
-import { DEMO_MODE } from "@/lib/config";
+import { BASE_PATH } from "@/lib/config";
 import { db } from "@/lib/db";
-import { signedUrl, UPLOAD_DIR } from "@/lib/storage";
+import { UPLOAD_DIR } from "@/lib/storage";
 
-const TYPES: Record<string, string> = { ".pdf": "application/pdf", ".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".webp": "image/webp", ".heic": "image/heic" };
+const TYPES: Record<string, string> = { ".pdf": "application/pdf", ".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".webp": "image/webp", ".heic": "image/heic", ".heif": "image/heif" };
 
 /** Serves uploaded proof and documents to the file's owner and to staff only. */
 export async function GET(req: Request, { params }: { params: Promise<{ path: string[] }> }) {
   const parts = (await params).path;
   const key = parts.join("/");
   const user = await getUser();
-  if (!user) return NextResponse.redirect(new URL(`/login?next=/files/${key}`, req.url));
+  if (!user) return NextResponse.redirect(new URL(`${BASE_PATH}/login?next=/files/${key}`, req.url));
 
   if (parts[0] === "seed") {
     // Demo placeholder for seeded proof
@@ -24,10 +24,9 @@ export async function GET(req: Request, { params }: { params: Promise<{ path: st
   const ship = await db.get("shipments", { id: parts[1] });
   if (!ship || (user.role !== "admin" && ship.user_id !== user.id)) return new NextResponse("Not found", { status: 404 });
 
-  if (!DEMO_MODE) return NextResponse.redirect(await signedUrl(key));
   const full = path.join(UPLOAD_DIR, key);
   if (!full.startsWith(UPLOAD_DIR + path.sep) || !fs.existsSync(full)) return new NextResponse("Not found", { status: 404 });
   return new NextResponse(fs.readFileSync(full), {
-    headers: { "Content-Type": TYPES[path.extname(full).toLowerCase()] ?? "application/octet-stream", "Cache-Control": "private, no-store" },
+    headers: { "Content-Type": TYPES[path.extname(full).toLowerCase()] ?? "application/octet-stream", "Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff", "Content-Disposition": `inline; filename="${path.basename(full).replace(/[^\w.\-]/g, "_")}"` },
   });
 }

@@ -31,6 +31,9 @@ const S: [string, string, number, string, boolean][] = [
   ["range_low_pct", "Likely range, low side", 7, "% of estimated lines", false],
   ["contingency_pct", "Likely range, high side (contingency)", 10, "% of estimated lines", false],
   ["bill_due_days", "Days to pay each bill", 3, "days", false],
+  ["reprice_threshold_pct", "Stage 3: client must re-accept if the total moves more than", 5, "%", false],
+  ["fx_auto_update", "Update the exchange rate daily from the market feed (1 = yes, 0 = no)", 0, "", false],
+  ["fx_feed_rate", "Last market rate fetched (for reference)", 0, "₦", false],
 ];
 export const seedSettings = (): RateSetting[] =>
   S.map(([key, label, value, unit, verify], i) => ({ key, label, value, unit, verify, sort: i }));
