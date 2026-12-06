@@ -48,7 +48,17 @@ export const SMTP = {
   pass: env("SMTP_PASSWORD"),
 };
 export const RESEND_API_KEY = env("RESEND_API_KEY");
-export const EMAIL_FROM = env("EMAIL_FROM", SMTP.user ? `Clear Now Now <${SMTP.user}>` : "Clear Now Now <updates@example.com>");
+/** With no mailbox, the server's own mail program (like PHP mail()) sends instead. */
+export const SENDMAIL_PATH = env("SENDMAIL_PATH", "/usr/sbin/sendmail");
+const siteDomain = (() => {
+  try {
+    return new URL(SITE_URL).hostname.replace(/^www\./, "");
+  } catch {
+    return "example.com";
+  }
+})();
+const fromAddress = env("MAIL_FROM", SMTP.user || `portal@${siteDomain}`);
+export const EMAIL_FROM = env("EMAIL_FROM", `Clear Now Now <${fromAddress}>`);
 /** Staff inbox for new bookings, uploads, messages and payments. Defaults to every admin's email. */
 export const STAFF_EMAIL = env("STAFF_EMAIL");
 

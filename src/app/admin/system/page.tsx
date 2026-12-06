@@ -4,6 +4,7 @@ import {
   ADMIN_EMAIL,
   CRON_SECRET,
   DB_MODE,
+  EMAIL_FROM,
   PAYSTACK_SECRET_KEY,
   PAYSTACK_TEST,
   SITE_URL,
@@ -65,8 +66,17 @@ export default async function SystemPage() {
     {
       name: "Email",
       state: channels.email ? "ok" : "fallback",
-      detail: channels.email === "smtp" ? "Your hosting mailbox (SMTP)" : channels.email === "resend" ? "Resend" : "Not set up: emails (including password resets) are only written to the log.",
-      fix: channels.email ? `Staff alerts go to ${STAFF_EMAIL || "every staff account's email"}` : "Add SMTP_HOST, SMTP_USER and SMTP_PASSWORD from a mailbox you create in the hosting panel.",
+      detail:
+        channels.email === "smtp"
+          ? `Your hosting mailbox (SMTP), from ${EMAIL_FROM}`
+          : channels.email === "resend"
+            ? `Resend, from ${EMAIL_FROM}`
+            : channels.email === "sendmail"
+              ? `The server's own mail program (like PHP mail), from ${EMAIL_FROM}. Fine for testing; some inboxes may put these in spam.`
+              : "Not set up: emails (including password resets) are only written to the log.",
+      fix: channels.email
+        ? `Staff alerts go to ${STAFF_EMAIL || "every staff account's email"}.${channels.email === "sendmail" ? " For better delivery later, add SMTP_HOST, SMTP_USER and SMTP_PASSWORD from a hosting mailbox." : ""}`
+        : "Add SMTP_HOST, SMTP_USER and SMTP_PASSWORD from a mailbox you create in the hosting panel.",
     },
     {
       name: "Daily jobs",

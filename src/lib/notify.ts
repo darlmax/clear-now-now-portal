@@ -1,8 +1,10 @@
 import "server-only";
+import fs from "node:fs";
 import nodemailer, { type Transporter } from "nodemailer";
 import {
   EMAIL_FROM,
   RESEND_API_KEY,
+  SENDMAIL_PATH,
   SITE_URL,
   SMTP,
   STAFF_EMAIL,
@@ -20,7 +22,14 @@ type Result = { status: Notification["status"]; detail?: string };
 export const channels = {
   sms: Boolean(TERMII_API_KEY),
   whatsapp: Boolean(TERMII_API_KEY && TERMII_WHATSAPP_DEVICE_ID && TERMII_WHATSAPP_TEMPLATE_ID),
-  email: SMTP.host && SMTP.user ? ("smtp" as const) : RESEND_API_KEY ? ("resend" as const) : null,
+  email:
+    SMTP.host && SMTP.user
+      ? ("smtp" as const)
+      : RESEND_API_KEY
+        ? ("resend" as const)
+        : SENDMAIL_PATH && fs.existsSync(SENDMAIL_PATH)
+          ? ("sendmail" as const)
+          : null,
 };
 
 async function log(n: Omit<Notification, "id" | "created_at">, detail?: string) {
@@ -71,23 +80,26 @@ export async function sendWhatsApp(userId: string | null, phone: string, data: {
 }
 
 const g = globalThis as unknown as { __cnnMail?: Transporter };
-function smtp() {
-  g.__cnnMail ??= nodemailer.createTransport({
-    host: SMTP.host,
-    port: SMTP.port,
-    secure: SMTP.port === 465,
-    auth: { user: SMTP.user, pass: SMTP.pass },
-  });
+function mailer() {
+  g.__cnnMail ??=
+    channels.email === "sendmail"
+      ? nodemailer.createTransport({ sendmail: true, newline: "unix", path: SENDMAIL_PATH })
+      : nodemailer.createTransport({
+          host: SMTP.host,
+          port: SMTP.port,
+          secure: SMTP.port === 465,
+          auth: { user: SMTP.user, pass: SMTP.pass },
+        });
   return g.__cnnMail;
 }
 
-/** Email through your hosting mailbox (SMTP) or Resend. */
+/** Email through your hosting mailbox (SMTP), Resend, or the server's own mail program (sendmail). */
 export async function sendEmail(userId: string | null, to: string, subject: string, text: string, opts: { private?: boolean } = {}): Promise<Result> {
   if (!to) return { status: "failed", detail: "No email address" };
   let r: Result = { status: "simulated" };
-  if (channels.email === "smtp") {
+  if (channels.email === "smtp" || channels.email === "sendmail") {
     try {
-      const info = await smtp().sendMail({ from: EMAIL_FROM, to, subject, text });
+      const info = await mailer().sendMail({ from: EMAIL_FROM, to, subject, text });
       r = { status: "sent", detail: info.messageId };
     } catch (e) {
       r = { status: "failed", detail: (e as Error).message };

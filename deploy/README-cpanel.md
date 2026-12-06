@@ -25,7 +25,9 @@ It takes about 30 minutes. You only need your hosting panel (DirectAdmin). Do th
 
 You don't need phpMyAdmin. The portal creates its own tables the first time it starts.
 
-## Part 2. Create a mailbox for the portal's emails (3 minutes)
+## Part 2. Create a mailbox for the portal's emails (optional, 3 minutes)
+
+You can skip this part for now. Without a mailbox, the portal sends email through the server's own mail program (like PHP mail) from `portal@dataplex.com.ng`. That works for testing, but some inboxes may put those emails in spam. A mailbox gives better delivery later.
 
 The portal sends booking updates, payment receipts and password-reset links from this address.
 
@@ -63,11 +65,16 @@ The portal sends booking updates, payment receipts and password-reset links from
    | `DB_PASSWORD` | the database password from Part 1 |
    | `ADMIN_EMAIL` | the email you'll sign in with as staff |
    | `ADMIN_PASSWORD` | a password for that staff login (at least 8 characters) |
+   | `CRON_SECRET` | any long made-up text with no spaces, e.g. `cnn-daily-7Hq29xLp` |
+
+   Only if you did Part 2 (the mailbox):
+
+   | Name | Value |
+   |---|---|
    | `SMTP_HOST` | `mail.dataplex.com.ng` |
    | `SMTP_PORT` | `465` |
    | `SMTP_USER` | `portal@dataplex.com.ng` |
    | `SMTP_PASSWORD` | the mailbox password from Part 2 |
-   | `CRON_SECRET` | any long made-up text with no spaces, e.g. `cnn-daily-7Hq29xLp` |
 
    Optional, but handy for testing:
 
@@ -93,7 +100,7 @@ The panel made a folder `public_html/staging` in Part 4.
 1. Open **https://dataplex.com.ng/staging**. You should see the Clear Now Now home page, with an orange bar saying payments are simulated.
 2. Click **Sign in** and use your `ADMIN_EMAIL` and `ADMIN_PASSWORD`.
 3. Click **Admin**, then **System check**. Each part shows **Working** or **Fallback**:
-   - **Database**, **File uploads**, **Email** and **Daily jobs** should say *Working*.
+   - **Database**, **File uploads**, **Email** and **Daily jobs** should say *Working*. Without a mailbox, Email shows "The server's own mail program".
    - **Payments**, **SMS** and **WhatsApp** say *Fallback* until you add their keys (Part 8). The portal still works: payments are simulated and messages are written to the log at the bottom of that page.
 4. Under **Send a test message**, send a test email to yourself and check that it arrives.
 
