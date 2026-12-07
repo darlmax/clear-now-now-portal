@@ -1,7 +1,9 @@
 import type { Metadata, Viewport } from "next";
 import { Archivo, Plus_Jakarta_Sans } from "next/font/google";
 import Link from "next/link";
+import { InstallApp } from "@/components/InstallApp";
 import { Logo } from "@/components/Logo";
+import { BASE_PATH } from "@/lib/links";
 import { getUser } from "@/lib/auth";
 import { DEMO_MODE, IS_PRODUCTION, PAYSTACK_SECRET_KEY, PAYSTACK_TEST } from "@/lib/config";
 import { isStaff } from "@/lib/roles";
@@ -15,6 +17,10 @@ const archivo = Archivo({ variable: "--font-archivo", subsets: ["latin"], style:
 export const metadata: Metadata = {
   title: { default: "Clear Now Now · Ship, clear and deliver your car to Nigeria", template: "%s · Clear Now Now" },
   description: "Ship your car from the US, clear it through Nigeria Customs and get it delivered to your door. Instant quote, every stage tracked.",
+  applicationName: "Clear Now Now",
+  appleWebApp: { capable: true, title: "Clear Now Now", statusBarStyle: "black" },
+  icons: { apple: `${BASE_PATH}/apple-touch-icon.png` },
+  formatDetection: { telephone: false },
 };
 export const viewport: Viewport = { themeColor: "#0A1F3D", width: "device-width", initialScale: 1 };
 
@@ -105,6 +111,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
             </nav>
           </div>
         </footer>
+        <InstallApp />
       </body>
     </html>
   );
