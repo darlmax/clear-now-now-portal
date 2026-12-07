@@ -24,8 +24,8 @@ export default async function Home() {
         <div className="absolute inset-0 -z-10" aria-hidden>
           <HeroScene />
           <HeroPhotos urls={[...(h.images.hero ? [`${BASE_PATH}/site-images/${h.images.hero}`] : []), ...h.hero_photos.map((p) => p.url)]} />
-          <div className="absolute inset-0 bg-navy/70 lg:hidden" />
-          <div className="absolute inset-0 hidden bg-gradient-to-r from-navy/95 via-navy/70 to-navy/20 lg:block" />
+          <div className="absolute inset-0 bg-navy/60 lg:hidden" />
+          <div className="absolute inset-0 hidden bg-gradient-to-r from-navy/90 via-navy/55 to-navy/10 lg:block" />
           <div className="absolute inset-x-0 bottom-0 h-24 bg-gradient-to-t from-navy/70 to-transparent" />
         </div>
         <div className="relative mx-auto grid max-w-6xl gap-10 px-4 pt-14 pb-40 sm:pt-20 sm:pb-48 lg:min-h-[640px] lg:grid-cols-[1.25fr_1fr] lg:items-center lg:pb-28">

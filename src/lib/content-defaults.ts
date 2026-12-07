@@ -89,11 +89,7 @@ export const HOMEPAGE_DEFAULT: HomepageText = {
   cta_quote: "Get an instant quote",
   cta_track: "Track my shipment",
   hero_note: "No hidden charges. Any extra charge comes with the official document, and you approve it first.",
-  hero_photos: [
-    { url: "https://images.unsplash.com/photo-1590496793907-4d66e2994b4d", credit: "Container ship loaded at dusk, Unsplash" },
-    { url: "https://images.unsplash.com/photo-1522674149721-b0191358dc5c", credit: "Vehicles on a cargo ship, Unsplash" },
-    { url: "https://images.unsplash.com/photo-1670121180530-cfcba4438038", credit: "Container carrier at the terminal, Nathan Cima on Unsplash" },
-  ],
+  hero_photos: [{ url: "builtin:port-dusk", credit: "Container port at dusk, aerial (Timelab on Unsplash, free licence), chosen by Darlington" }],
   stats: [
     { value: "14", label: "stages tracked, each with proof" },
     { value: "1 min", label: "to an itemised quote" },

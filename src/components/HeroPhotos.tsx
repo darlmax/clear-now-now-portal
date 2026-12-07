@@ -1,7 +1,15 @@
+import { BASE_PATH } from "@/lib/links";
+
 /** Real photos behind the banner headline, cross-fading slowly with a gentle zoom. CSS only, no script. */
 const SLIDE = 7; // seconds each photo is on screen
 
+/** Photos shipped with the site: "builtin:port-dusk" → public/images/hero/port-dusk-<width>.webp */
+const BUILTIN_W = [800, 1280, 1920, 2560];
+const builtin = (url: string) => url.startsWith("builtin:") && /^[a-z0-9-]+$/.test(url.slice(8)) ? `${BASE_PATH}/images/hero/${url.slice(8)}` : null;
+
 function sized(url: string, w: number) {
+  const b = builtin(url);
+  if (b) return `${b}-${w}.webp`;
   // Unsplash and Imgix-style CDNs resize on the fly, so phones get a small file.
   if (/^https:\/\/(images|plus)\.unsplash\.com\//.test(url)) {
     const u = url.split("?")[0];
@@ -11,7 +19,7 @@ function sized(url: string, w: number) {
 }
 
 export function HeroPhotos({ urls }: { urls: string[] }) {
-  const list = urls.filter((u) => /^(https:\/\/|\/)/.test(u)).slice(0, 6);
+  const list = urls.filter((u) => /^(https:\/\/|\/)/.test(u) || !!builtin(u)).slice(0, 6);
   if (!list.length) return null;
   const n = list.length;
   const total = n * SLIDE;
@@ -32,7 +40,7 @@ export function HeroPhotos({ urls }: { urls: string[] }) {
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
             src={sized(u, 1600)}
-            srcSet={/unsplash\.com/.test(u) ? `${sized(u, 800)} 800w, ${sized(u, 1280)} 1280w, ${sized(u, 1920)} 1920w` : undefined}
+            srcSet={builtin(u) ? BUILTIN_W.map((w) => `${sized(u, w)} ${w}w`).join(", ") : /unsplash\.com/.test(u) ? `${sized(u, 800)} 800w, ${sized(u, 1280)} 1280w, ${sized(u, 1920)} 1920w` : undefined}
             sizes="100vw"
             alt=""
             loading={i === 0 ? "eager" : "lazy"}
