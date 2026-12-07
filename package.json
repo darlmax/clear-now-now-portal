@@ -8,7 +8,8 @@
     "start": "next start",
     "lint": "eslint",
     "check:quote": "tsx scripts/check-quote.ts",
-    "db:schema": "tsx scripts/gen-schema-sql.ts"
+    "db:schema": "tsx scripts/gen-schema-sql.ts",
+    "test:acceptance": "tsx --conditions=react-server scripts/acceptance.ts"
   },
   "dependencies": {
     "mysql2": "^3.26.1",

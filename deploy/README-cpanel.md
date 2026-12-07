@@ -66,6 +66,8 @@ The portal sends booking updates, payment receipts and password-reset links from
    | `ADMIN_EMAIL` | the email you'll sign in with as staff |
    | `ADMIN_PASSWORD` | a password for that staff login (at least 8 characters) |
    | `CRON_SECRET` | any long made-up text with no spaces, e.g. `cnn-daily-7Hq29xLp` |
+   | `FILE_ENCRYPTION_KEY` | 64 letters and numbers from 0-9 and a-f. Ask Claude for one, or run `openssl rand -hex 32`. **Save a copy in your password manager**: without it, uploaded files can't be opened. Never change it later. |
+   | `APP_ENV` | `staging` (use `production` only on the live site) |
 
    Only if you did Part 2 (the mailbox):
 
@@ -80,7 +82,8 @@ The portal sends booking updates, payment receipts and password-reset links from
 
    | Name | Value |
    |---|---|
-   | `SEED_DEMO_DATA` | `yes` adds a sample client (`ada@example.com` / `demo1234`) with a car at stage 9 |
+   | `SEED_DEMO_DATA` | `yes` adds a sample client (`ada@example.com` / `demo1234`) with two files, and one staff login per role (`admin@`, `finance@`, `ops@`, `agent@`, `support@clearnownow.test`, all `admin1234`) |
+   | `REQUIRE_STAFF_MFA` | `no` lets staff sign in without an authenticator app while you test. Leave it out to require it (always required in production). |
    | `SUPPORT_WHATSAPP` | the WhatsApp number clients can chat with, e.g. `2348031234567` |
    | `STAFF_EMAIL` | the inbox for staff alerts (new bookings, uploads, messages, payments). Leave it out to send alerts to every staff login. |
 
@@ -158,16 +161,20 @@ Each time: open **Setup Node.js App**, click the pencil on the app, **Add variab
 
 ## What to test
 
-- Get an instant quote without signing in, then create an account and book it.
-- Upload documents as the client, and send the team a message.
-- As staff: complete stage 2 with a proof file. Send the **stage 3 firm quote**: change a line so the total moves more than 5%, and the client has to accept it. Within 5%, it's confirmed at once.
-- Complete stage 3 and bill payment 1. As the client, pay it (Paystack test card) and open the **Receipt**.
-- Raise an issue, add an extra bill, mark a bank transfer paid, and record a real cost with its receipt to see **Quote vs actual**.
-- Use **Forgot password?** on the sign-in page.
-- In **Admin > Users**, make a second account staff.
-- In **Admin > Quote rate tables**, try **Use today's market exchange rate**.
+Sign in as each demo staff login in turn to see what each role can and can't do. Staff are asked to set up an authenticator app (Google Authenticator, Microsoft Authenticator or Authy) on first sign-in.
+
+- **Quote:** try every service on the homepage tiles. Clearing only asks for the bill of lading and freight paid, not a US ZIP. Try a salvage title or "Not sure" condition: the quote says the agent will check it first. While exchange rates are unapproved, quotes say **Indicative**.
+- **Rates (two people):** as `finance@`, propose the three exchange rates in **Rates & FX**. Sign in as `admin@` and approve them in **Approvals**. The same person can't approve their own change.
+- **Book:** create a client account (+234, account type, terms), read the agreement and book.
+- **Stages:** as `ops@`, try to complete a stage whose payment isn't in: it's blocked and lists why. Tick "Authorised exception" with a reason to pass it; the owner is told.
+- **Money:** submit a bank transfer as `finance@`, approve it as `admin@`. Raise a debit note with its document; raise an "other extra" without ticking "agreement allows" and the client must approve it first. Record real costs, pay a supplier, and request a refund.
+- **Owner view:** **Finance** shows funds received, outstanding, supplier obligations, fees earned and margin; download both CSVs. **Audit log** shows every action with old and new values.
+- **Security:** as `support@`, try to open an ID document (refused). Copy a document link, wait 30 minutes and open it (expired).
+- **Launch gate:** shows what is still missing before real client money.
 
 ## Updating to a new version later
+
+Updating from the first staging version is safe: on restart the portal adds the new database columns by itself and moves existing files to the new stage numbering (Form M now comes before US pickup). Add `FILE_ENCRYPTION_KEY` **before** the first start of the new version.
 
 1. **Stop** the app in Setup Node.js App.
 2. Upload the new `clear-now-now-staging.zip` to your home folder and **Extract** it over the old one, replacing files. Your uploads in `storage` and your database stay as they are.
