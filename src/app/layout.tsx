@@ -18,7 +18,7 @@ const archivo = Archivo({ variable: "--font-archivo", subsets: ["latin"], style:
 
 export const metadata: Metadata = {
   title: { default: "Clear Now Now · Ship, clear and deliver your cars and cargo to Nigeria", template: "%s · Clear Now Now" },
-  description: "Ship your car or cargo from the US, clear it through Nigeria Customs and get it delivered to your door. Instant quote, every stage tracked.",
+  description: "Ship your vehicle or cargo to Nigeria, clear it through Nigeria Customs and get it delivered to your door. Instant quote, every stage tracked.",
   applicationName: "Clear Now Now",
   appleWebApp: { capable: true, title: "Clear Now Now", statusBarStyle: "black" },
   icons: { apple: `${BASE_PATH}/apple-touch-icon.png` },

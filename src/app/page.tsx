@@ -14,7 +14,7 @@ export default async function Home() {
   const trust = [
     ["Licensed customs agent", company.agent_name !== TBC ? `${company.agent_name}, licence ${company.agent_licence}` : "Named in your agreement"],
     ["Registered company", company.cac_number !== TBC ? `CAC ${company.cac_number}` : "CAC number shown once registered"],
-    ["Marine insurance", company.insurance_summary !== TBC ? company.insurance_summary : "On every shipped car, details on your quote"],
+    ["Marine insurance", company.insurance_summary !== TBC ? company.insurance_summary : "On every shipment we carry, details on your quote"],
     ["Office", company.address !== TBC ? company.address : "Lagos office address coming soon"],
   ];
   const full = stagesFor("full");

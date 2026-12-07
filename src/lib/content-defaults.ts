@@ -100,10 +100,10 @@ export const HOMEPAGE_DEFAULT: HomepageText = {
     { value: "4", label: "staged payments, each with a receipt" },
     { value: "0", label: "hidden charges" },
   ],
-  journey_heading: "From a US lot to your door",
-  journey_text: "One team, one price and one portal for the whole journey. You see where your car is at every step.",
+  journey_heading: "From the seller to your door",
+  journey_text: "One team, one price and one portal for the whole journey. You see where your shipment is at every step.",
   journey: [
-    { title: "Picked up in the US", text: "Towed from the seller or auction with photos and a condition report." },
+    { title: "Picked up in the US", text: "Collected from the seller or auction, with photos and a condition report." },
     { title: "Shipped to Lagos", text: "RoRo or container, insured, with Form M registered before it sails." },
     { title: "Cleared at the port", text: "PAAR, duty paid to Customs through the bank, examination and release." },
     { title: "Delivered to you", text: "Driven or trucked to your door, with a signed handover." },
@@ -114,18 +114,18 @@ export const HOMEPAGE_DEFAULT: HomepageText = {
   gallery_text: "Our team and licensed agent work the terminal for you: duty, examination, release and gate-out, with a photo or paper for every step.",
   tiles_heading: "What would you like us to handle?",
   tiles: [
-    { title: "Ship my car", sub: "USA to Nigeria", link: "/quote?service=ship_only", icon: "🚗" },
-    { title: "Clear my car", sub: "Already shipped", link: "/quote?service=clear_only", icon: "📋" },
+    { title: "Ship a vehicle", sub: "USA to Nigeria", link: "/quote?service=ship_only", icon: "🚗" },
+    { title: "Clear a vehicle", sub: "Already shipped", link: "/quote?service=clear_only", icon: "📋" },
     { title: "Ship a container", sub: "International freight", link: "/cargo?service=ship_and_clear", icon: "📦" },
     { title: "Clear a container", sub: "Customs and port clearance", link: "/cargo?service=clear_only", icon: "🛃" },
     { title: "Ship, clear and deliver", sub: "Complete door-to-door service", link: "/quote?service=full", icon: "🚚" },
   ],
-  services_heading: "Car services compared",
+  services_heading: "Our services compared",
   services_intro: "Take the full package, or only the part you need. Each service lists exactly what is included and what isn't.",
   service_cards: [
     { title: "Full service", sub: "Ship, clear and deliver to your doorstep.", link: "/quote?service=full", items: ["Pickup with photos and condition report", "Form M registered before shipping", "PAAR, duty and Customs release", "Door delivery with signed handover"] },
     { title: "Shipping only", sub: "From the US seller to the Lagos port.", link: "/quote?service=ship_only", items: ["US towing and export filing", "RoRo or container booking", "Marine insurance", "Original papers handed over in Lagos"] },
-    { title: "Clearing only", sub: "Already shipped your vehicle? We handle Customs and the port.", link: "/quote?service=clear_only", items: ["Bill of lading checked by our licensed agent", "PAAR and duty paid to Customs", "Examination and release", "Released to you at the port"] },
+    { title: "Clearing only", sub: "Already shipped your cargo? We handle Customs and the port.", link: "/quote?service=clear_only", items: ["Bill of lading checked by our licensed agent", "PAAR and duty paid to Customs", "Examination and release", "Released to you at the port"] },
     { title: "Clearing and delivery", sub: "From the Nigerian port to your doorstep.", link: "/quote?service=clear_deliver", items: ["Everything in Clearing only", "Gate-out with driver details", "Door delivery in Lagos and Ogun", "Full paper pack for registration"] },
   ],
   cargo_strip: "Containers and commercial cargo (20ft, 40ft or shared): priced by our licensed agent after checking the goods, HS code and permits.",
@@ -163,14 +163,14 @@ export const QUOTE_DEFAULT: QuoteText = {
     full: "We ship from the US, clear and deliver to your door",
     ship_only: "We ship; you take the papers in Lagos and clear yourself",
     ship_support: "We ship and help with Form M and an agent referral",
-    clear_only: "Your car is already shipped; we clear it at the port",
+    clear_only: "Already shipped; we clear it at the port",
     clear_deliver: "Already shipped; we clear it and deliver it",
   },
 };
 
 export const PAGES_DEFAULT: PagesText = {
   about_intro:
-    "Clear Now Now ships cars from the United States to Nigeria, clears them through Nigeria Customs under a licensed agent, and delivers them to your door. Every stage is recorded with proof in your portal, and every naira you pay is matched to an official receipt.",
+    "Clear Now Now ships vehicles and cargo to Nigeria, clears them through Nigeria Customs under a licensed agent, and delivers them to your door. Every stage is recorded with proof in your portal, and every naira you pay is matched to an official receipt.",
   about_how: `## How we work
 - Duty is paid to Nigeria Customs through the bank, in your name, using the PAAR figure.
 - Third-party costs (freight, terminal, shipping line) are passed on at cost with receipts. Our fee is shown separately.
@@ -201,7 +201,7 @@ We are responsible for the work we do and for delays we cause. We are not respon
 ## What we collect and why
 - Your name, phone and email: to run your account and send updates you ask for.
 - ID and tax ID (TIN): needed by law for the Form M and Customs clearance in the importer's name.
-- Car documents (title, invoice, bill of lading): to ship and clear the car.
+- Shipping documents (title, invoice, bill of lading, packing list): to ship and clear your vehicle or cargo.
 - Payment records: to account for your money. Card details are handled by Paystack and never reach us.
 
 We do not collect your BVN. Your bank asks for it directly when the Form M is opened.
