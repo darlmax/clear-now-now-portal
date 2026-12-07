@@ -19,19 +19,43 @@ export const MYSQL = {
 export const DB_MODE: "mysql" | "file" = MYSQL.database && MYSQL.user ? "mysql" : "file";
 export const DEMO_MODE = DB_MODE === "file";
 
+/**
+ * staging (default) or production. Production refuses demo behaviour: no sample data,
+ * no simulated payments, staff must use MFA, and uploads must be encrypted with your own key.
+ */
+export const APP_ENV: "production" | "staging" = /^prod/i.test(env("APP_ENV")) ? "production" : "staging";
+export const IS_PRODUCTION = APP_ENV === "production";
+
 /** Where uploads (and the file-mode data) live. Outside public_html, so only the portal can hand them out. */
 export const STORAGE_DIR = path.resolve(/*turbopackIgnore: true*/ env("STORAGE_DIR") || path.join(/*turbopackIgnore: true*/ process.cwd(), "storage"));
 
 /* ---------- Sign-in ---------- */
 export const ADMIN_EMAIL = env("ADMIN_EMAIL").toLowerCase();
 export const ADMIN_PASSWORD = env("ADMIN_PASSWORD");
-export const SEED_DEMO_DATA = /^(1|yes|true)$/i.test(env("SEED_DEMO_DATA", DEMO_MODE ? "yes" : "no"));
+export const SEED_DEMO_DATA = !IS_PRODUCTION && /^(1|yes|true)$/i.test(env("SEED_DEMO_DATA", DEMO_MODE ? "yes" : "no"));
+/** Staff must sign in with an authenticator-app code. On by default; only a local demo may turn it off. */
+export const REQUIRE_STAFF_MFA = IS_PRODUCTION || !/^(0|no|false)$/i.test(env("REQUIRE_STAFF_MFA", DEMO_MODE ? "no" : "yes"));
+
+/* ---------- Documents ---------- */
+/** 64 hex characters (32 bytes). Encrypts uploaded files at rest. Required in production. */
+export const FILE_ENCRYPTION_KEY = env("FILE_ENCRYPTION_KEY");
+/** Optional virus scanner, e.g. /usr/bin/clamscan or /usr/bin/clamdscan. */
+export const CLAMSCAN_PATH = env("CLAMSCAN_PATH");
+
+/* ---------- Agreement shown at booking ---------- */
+export const AGREEMENT_VERSION = env("AGREEMENT_VERSION", "2026-12-draft-1");
+
+/* ---------- Alerts ---------- */
+/** Server errors and failed jobs are emailed here (default: STAFF_EMAIL). */
+export const ALERT_EMAIL = env("ALERT_EMAIL");
 
 /* ---------- Payments (Paystack) ---------- */
 export const PAYSTACK_SECRET_KEY = env("PAYSTACK_SECRET_KEY");
 /** Optional: the newer webhook signing secret (starts with whsec_). */
 export const PAYSTACK_WEBHOOK_SECRET = env("PAYSTACK_WEBHOOK_SECRET");
 export const PAYSTACK_TEST = PAYSTACK_SECRET_KEY.startsWith("sk_test_");
+/** Payments are simulated only on a test site with no Paystack key. Production never simulates. */
+export const SIMULATE_PAYMENTS = !PAYSTACK_SECRET_KEY && !IS_PRODUCTION;
 
 /* ---------- SMS and WhatsApp (Termii) ---------- */
 export const TERMII_API_KEY = env("TERMII_API_KEY");
@@ -65,6 +89,7 @@ export const STAFF_EMAIL = env("STAFF_EMAIL");
 /* ---------- Contact shown to clients ---------- */
 export const SUPPORT_WHATSAPP = env("SUPPORT_WHATSAPP").replace(/[^\d]/g, "");
 export const SUPPORT_PHONE = env("SUPPORT_PHONE");
+export const SUPPORT_EMAIL = env("SUPPORT_EMAIL");
 
 /** Protects the daily job URL (/api/cron?key=...). */
 export const CRON_SECRET = env("CRON_SECRET");

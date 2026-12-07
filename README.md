@@ -16,6 +16,28 @@ Online portal for shipping cars from the US to Nigeria, clearing them through Cu
 | Accounts and system | `/account`, `/forgot`, `/admin/users`, `/admin/system` | Edit details, change or reset password, make staff, see what is connected, send test SMS/WhatsApp/email, message log. |
 | Rate tables | `/admin/rates` | Exchange rate, duty formula rates, fees, ocean freight lanes, US towing zones, delivery zones, Customs reference values. |
 
+### Added for the pre-launch report (Dec 2026)
+
+| Area | Where | What |
+| --- | --- | --- |
+| Services | `/`, `/quote?service=…`, `/services` | Five homepage tiles. Full, Ship only, Ship plus support, **Clearing only**, **Clearing and delivery**, each with its own stages, documents, payment schedule and included / not-included list. Quote form changes by service (B/L, freight and insurance paid, arrival for clearing). Container cargo goes to `/cargo` for a manual quote. |
+| Quote rules | `src/lib/quote.ts` | Age limit from the date of manufacture; condition and title (salvage, rebuilt, pending) trigger a manual review by the licensed agent; three exchange rates (Customs for duty, customer for US$ lines, supplier for costs); quotes are **indicative** while any rate they use is unverified or expired; rate version stored on each quote. |
+| Stages | `src/lib/stages.ts` | Form M before US pickup; examination and debit note separated; configurable gates per stage (payments, documents, review) with authorised override and reason; corrections keep history; delays record who is responsible and the new date. |
+| Staff roles | `src/lib/roles.ts`, `/admin/users` | Owner, Finance, Operations, Licensed agent, Support. Checked on the server in every action. Authenticator-app MFA for all staff (`/mfa`). |
+| Two-person approval | `/admin/approvals` | Bank transfers, extra bills and debit notes, real costs, supplier payments, refunds, rate and exchange-rate changes. Nobody approves their own request. |
+| Audit | `/admin/audit` | Append-only log with old and new values and reasons; CSV export. Money and audit tables can't be deleted. |
+| Finance | `/admin/finance` | Funds received, outstanding, client funds held, owed to suppliers, fees earned, direct costs, refunds, estimated and realised margin; filters; transactions and reconciliation CSVs. Final client statement at `/shipments/[id]/statement`. |
+| Documents | `src/lib/storage.ts` | Encrypted at rest (AES-256-GCM), links expire, ID and tax documents need a specific permission and every opening is logged, PDFs with scripts refused, optional ClamAV, retention purge. |
+| Payments | `src/lib/payments.ts` | Paystack webhook signature required; status, reference, currency and exact amount verified; duplicates ignored; every event logged. |
+| Settings | `/admin/settings`, `/admin/launch` | Company and agent details, insurance, service boundaries, port free days, sailings, policies, stage gates, client reviews. Launch gate checklist with four sign-offs. |
+| Wording | `/admin/wording` | Everything clients read: homepage text, tiles, service cards and photos; service names, stage titles, proof, notes and typical days; payment names; document checklist; quote page text and small print; About, Terms and Privacy; every SMS, WhatsApp and email message. Blank = original wording. Audited. |
+| Legal and trust | `/about`, `/terms`, `/privacy`, `/refunds`, `/complaints` | Drafts built from the settings, flagged for lawyer review. Versioned service agreement accepted at booking, with a stored snapshot. |
+| Operations | `/api/health`, `scripts/backup.sh`, `deploy/PRODUCTION.md` | Health check for uptime monitors, error alerts by email, security headers, daily backups and restore test, incident steps. |
+
+Checks: `npm run check:quote` (quote engine) and `npm run test:acceptance` (the report's cases: missing document, unpaid bill, debit note, extra bill, partial payment, duplicate webhook, refund, other client's file, expired link, delay).
+
+Open questions for the founders, the licensed agent and advisers: [OPEN-QUESTIONS.md](OPEN-QUESTIONS.md).
+
 The quote engine (`src/lib/quote.ts`) reproduces the blueprint's worked example (2018 Corolla, Dallas to Lekki: duty ₦4,069,256, total ≈ ₦8.05m, likely ₦7.7m to ₦8.6m). Run `npm run check:quote` to verify.
 
 **All starting rates are placeholders** from the blueprint. Replace them in `/admin/rates` with written rate cards, and have the licensed agent confirm anything marked VERIFY before quoting a real client.
@@ -42,16 +64,21 @@ scripts/package-cpanel.sh /staging https://dataplex.com.ng/staging clear-now-now
 
 This writes two zips to `deploy/build/`: the app (standalone server, `server.js`) and the styling files for `public_html/<folder>/_next/static`. The sub-folder and address are fixed at build time, so rebuild for a different address. Click-by-click setup: [deploy/README-cpanel.md](deploy/README-cpanel.md).
 
-Daily jobs (payment reminders, port-clock warnings at day 20/25/30, optional exchange-rate update, clean-up) run from a cron job calling `/api/cron?key=<CRON_SECRET>`.
+Daily jobs (payment reminders, port-charge warnings before free days end, missing-document reminders, optional supplier-rate proposal, retention purge, clean-up) run from a cron job calling `/api/cron?key=<CRON_SECRET>`.
 
 ## Going live
 
-Swap the Paystack test key for the live key and set the live webhook URL, rebuild for the live address, and replace every placeholder rate in `/admin/rates`.
+Follow [deploy/PRODUCTION.md](deploy/PRODUCTION.md) and the **Launch gate** page in the staff area.
 
 ## Code map
 
 - `src/lib/quote.ts`: quote engine (pure, no I/O)
-- `src/lib/stages.ts`: the 14 stages, payment stages, document checklist
+- `src/lib/stages.ts`: stages per service, payment stages, document checklist, default gates
+- `src/lib/roles.ts`, `approvals.ts`, `audit.ts`: permissions, maker-checker, audit log
+- `src/lib/workflow.ts`, `finance.ts`: gates, what's next, port clock, ledger
+- `src/lib/settings.ts`: business content edited in Settings (placeholders marked [to confirm])
+- `src/lib/content-defaults.ts`, `src/lib/content.ts`, `src/lib/wording.ts`: original wording and the layer that applies what staff save in Wording
+- `src/lib/crypto.ts`, `totp.ts`: file encryption, signed links, authenticator codes
 - `src/lib/db.ts`: data layer (MySQL, or a JSON file when no database is set) and first-start setup
 - `src/lib/schema.ts`: MySQL tables
 - `src/lib/auth.ts`: sign-in with scrypt password hashes and database sessions, password reset

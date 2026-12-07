@@ -5,7 +5,7 @@ import { requireUser } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { dateTime, ngn } from "@/lib/format";
 import { getShipmentFor } from "@/lib/portal";
-import { PAY_STAGES } from "@/lib/stages";
+import { payStagesFor } from "@/lib/stages";
 
 export const metadata = { title: "Payment receipt" };
 
@@ -40,16 +40,19 @@ export default async function ReceiptPage({ params }: { params: Promise<{ id: st
           <dd className="font-mono">{s.vehicle.vin}</dd>
           <dt className="text-ink-2">For</dt>
           <dd className="font-semibold">
-            {PAY_STAGES[p.pay_stage].title}: {p.label}
+            {p.kind === "stage" ? payStagesFor(s.service)[p.pay_stage].title : p.kind === "debit_note" ? "Customs debit note" : "Extra charge"}: {p.label}
           </dd>
           <dt className="text-ink-2">Paid on</dt>
           <dd className="font-semibold">{dateTime(p.paid_at)}</dd>
           <dt className="text-ink-2">Method</dt>
-          <dd className="font-semibold">{p.method ? METHOD[p.method] : "Paystack"}</dd>
+          <dd className="font-semibold">
+            {p.method ? METHOD[p.method] : "Paystack"}
+            {p.bank_reference ? ` · bank ref ${p.bank_reference}` : ""}
+          </dd>
         </dl>
         <p className="mt-8 border-t border-line pt-4 text-right text-2xl font-extrabold">{ngn(p.amount_ngn)}</p>
         <p className="mt-6 text-xs text-ink-2">
-          Duty, levies and VAT are paid to Nigeria Customs through the bank; the official Customs receipt is on your file at stage 8. Statutory and third-party charges are passed on at
+          Duty, levies and VAT are paid to Nigeria Customs through the bank; the official Customs receipt is on your file at the &ldquo;Duty paid&rdquo; stage. Statutory and third-party charges are passed on at
           cost.
         </p>
       </div>

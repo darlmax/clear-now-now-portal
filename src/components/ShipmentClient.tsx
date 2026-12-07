@@ -2,9 +2,8 @@
 import { useRouter } from "next/navigation";
 import { useActionState, useEffect, useRef } from "react";
 import { sendMessageAction, uploadDocAction } from "@/app/actions/shipment";
-import { DOC_CHECKLIST } from "@/lib/stages";
 
-export function DocUpload({ shipmentId }: { shipmentId: string }) {
+export function DocUpload({ shipmentId, kinds }: { shipmentId: string; kinds: { kind: string; label: string }[] }) {
   const [state, action, pending] = useActionState(uploadDocAction, undefined);
   const form = useRef<HTMLFormElement>(null);
   useEffect(() => {
@@ -14,10 +13,10 @@ export function DocUpload({ shipmentId }: { shipmentId: string }) {
     <form ref={form} action={action} className="flex flex-col gap-2">
       <input type="hidden" name="shipment_id" value={shipmentId} />
       <div className="grid gap-2 sm:grid-cols-[1fr_1fr_auto]">
-        <select name="kind" className="input" defaultValue="id">
-          {DOC_CHECKLIST.map((d) => (
+        <select name="kind" className="input" defaultValue={kinds[0]?.kind}>
+          {kinds.map((d) => (
             <option key={d.kind} value={d.kind}>
-              {d.label.split(" (")[0]}
+              {d.label}
             </option>
           ))}
           <option value="other">Other</option>
@@ -33,7 +32,7 @@ export function DocUpload({ shipmentId }: { shipmentId: string }) {
   );
 }
 
-export function MessageForm({ shipmentId, stage }: { shipmentId: string; stage: number }) {
+export function MessageForm({ shipmentId, stage, staff }: { shipmentId: string; stage: number; staff?: boolean }) {
   const [state, action, pending] = useActionState(sendMessageAction, undefined);
   const form = useRef<HTMLFormElement>(null);
   useEffect(() => {
@@ -43,9 +42,14 @@ export function MessageForm({ shipmentId, stage }: { shipmentId: string; stage: 
     <form ref={form} action={action} className="flex flex-col gap-2">
       <input type="hidden" name="shipment_id" value={shipmentId} />
       <input type="hidden" name="stage" value={stage} />
-      <textarea name="body" className="input" rows={2} placeholder="Write to the team…" required />
-      <div className="flex items-center justify-between gap-2">
-        {state?.error ? <p className="text-sm text-danger">{state.error}</p> : <span />}
+      <textarea name="body" className="input" rows={2} placeholder={staff ? "Write to the client, or tick internal note…" : "Write to the team…"} required />
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        {staff && (
+          <label className="flex items-center gap-1.5 text-xs font-bold">
+            <input type="checkbox" name="internal" className="size-4 accent-amber" /> Internal note (client never sees it)
+          </label>
+        )}
+        {state?.error ? <p className="text-sm text-danger">{state.error}</p> : state?.ok ? <p className="text-sm text-green">{state.ok}</p> : <span />}
         <button className="btn-navy !py-2" disabled={pending}>
           {pending ? "Sending…" : "Send"}
         </button>

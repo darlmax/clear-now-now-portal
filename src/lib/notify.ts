@@ -2,6 +2,7 @@ import "server-only";
 import fs from "node:fs";
 import nodemailer, { type Transporter } from "nodemailer";
 import {
+  ALERT_EMAIL,
   EMAIL_FROM,
   RESEND_API_KEY,
   SENDMAIL_PATH,
@@ -15,6 +16,9 @@ import {
   TERMII_WHATSAPP_TEMPLATE_ID,
 } from "./config";
 import { db, nowIso, uid } from "./db";
+import { can, isStaff, type Perm } from "./roles";
+import { fill, MESSAGES_DEFAULT } from "./content-defaults";
+import { getConfig } from "./settings";
 import type { Notification, Profile } from "./types";
 
 type Result = { status: Notification["status"]; detail?: string };
@@ -128,25 +132,72 @@ export async function notifyCustomer(userId: string, subject: string, text: stri
     const user = await db.get("profiles", { id: userId });
     if (!user) return;
     const url = `${SITE_URL}${link}`;
+    const m = await getConfig("messages");
+    const vars = { name: user.full_name, first_name: firstName(user), link: url };
     await Promise.all([
-      user.phone ? sendSms(user.id, user.phone, `Clear Now Now: ${text} ${url}`.slice(0, 600)) : null,
-      user.phone ? sendWhatsApp(user.id, user.phone, { name: firstName(user), update: text, link: url }) : null,
-      sendEmail(user.id, user.email, `Clear Now Now: ${subject}`, `Hello ${user.full_name},\n\n${text}\n\nSee your file: ${url}\n\nClear Now Now · Ship · Clear · Deliver`),
+      user.phone ? sendSms(user.id, user.phone, `${m.sms_prefix || MESSAGES_DEFAULT.sms_prefix} ${text} ${url}`.slice(0, 600)) : null,
+      // WhatsApp only for clients who opted in at sign-up or in their account.
+      user.phone && user.whatsapp_opt_in ? sendWhatsApp(user.id, user.phone, { name: firstName(user), update: text, link: url }) : null,
+      sendEmail(user.id, user.email, `${m.sms_prefix || MESSAGES_DEFAULT.sms_prefix} ${subject}`, `${fill(m.email_greeting || MESSAGES_DEFAULT.email_greeting, vars)}\n\n${text}\n\n${fill(m.email_footer || MESSAGES_DEFAULT.email_footer, vars)}`),
     ]);
   } catch (e) {
     console.error("notify failed", e);
   }
 }
 
+/**
+ * Sends one of the client message templates (Staff > Wording > Messages). `extra` is appended
+ * to the text (e.g. the "payment now due" line after a stage message).
+ */
+/** Saved template over the default; a blank subject or message falls back to the original. */
+function pickTemplate(key: string, saved?: { subject?: string; text?: string }) {
+  const d = MESSAGES_DEFAULT.templates[key] ?? { subject: key, text: "" };
+  return { subject: saved?.subject?.trim() || d.subject, text: saved?.text?.trim() || d.text };
+}
+
+export async function notifyClient(userId: string, key: string, vars: Record<string, string | number | null | undefined>, link: string, extra = "") {
+  const m = await getConfig("messages");
+  const t = pickTemplate(key, m.templates?.[key]);
+  const text = [fill(t.text, vars).trim(), extra.trim()].filter(Boolean).join(" ");
+  await notifyCustomer(userId, fill(t.subject, vars), text, link);
+}
+
+/** A template's text on its own, e.g. the bill line added to a stage message. */
+export async function templateText(key: string, vars: Record<string, string | number | null | undefined>) {
+  const m = await getConfig("messages");
+  const t = pickTemplate(key, m.templates?.[key]);
+  return fill(t.text, vars);
+}
+
 const firstName = (u: Profile) => u.full_name.split(/\s+/)[0] || "there";
 
-/** Email the team (STAFF_EMAIL, or every admin) about client activity. Never throws. */
-export async function notifyStaff(subject: string, text: string, link: string) {
+/**
+ * Email the team about client activity. With `perm`, only staff who hold that permission
+ * (e.g. finance for approvals). STAFF_EMAIL, if set, always gets a copy. Never throws.
+ */
+export async function notifyStaff(subject: string, text: string, link: string, perm?: Perm) {
   try {
-    const to = STAFF_EMAIL ? [STAFF_EMAIL] : (await db.list("profiles", { where: { role: "admin" } })).map((p) => p.email);
+    const staff = (await db.list("profiles")).filter((p) => isStaff(p.role) && p.active && (!perm || can(p.role, perm)));
+    const to = Array.from(new Set([...(STAFF_EMAIL ? [STAFF_EMAIL] : []), ...staff.map((p) => p.email)]));
     const url = `${SITE_URL}${link}`;
     await Promise.all(to.map((addr) => sendEmail(null, addr, `[Clear Now Now staff] ${subject}`, `${text}\n\nOpen the file: ${url}`)));
   } catch (e) {
     console.error("staff notify failed", e);
+  }
+}
+
+/** Server errors and failed jobs: one email per distinct problem per hour. Never throws. */
+const g2 = globalThis as unknown as { __cnnAlerts?: Map<string, number> };
+export async function alertOps(subject: string, detail: string) {
+  try {
+    const seen = (g2.__cnnAlerts ??= new Map());
+    const key = subject.slice(0, 120);
+    if (Date.now() - (seen.get(key) ?? 0) < 3_600_000) return;
+    seen.set(key, Date.now());
+    console.error(`[ALERT] ${subject}\n${detail}`);
+    const to = ALERT_EMAIL || STAFF_EMAIL;
+    if (to) await sendEmail(null, to, `[Clear Now Now ALERT] ${subject}`, `${detail}\n\nTime: ${new Date().toISOString()}\nSite: ${SITE_URL}`);
+  } catch (e) {
+    console.error("alert failed", e);
   }
 }

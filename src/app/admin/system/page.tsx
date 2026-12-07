@@ -1,6 +1,12 @@
 import { TestMessageForm } from "@/components/AdminControls";
-import { requireAdmin } from "@/lib/auth";
+import { requirePerm } from "@/lib/auth";
+import { keyStatus } from "@/lib/crypto";
 import {
+  ALERT_EMAIL,
+  APP_ENV,
+  IS_PRODUCTION,
+  REQUIRE_STAFF_MFA,
+  SIMULATE_PAYMENTS,
   ADMIN_EMAIL,
   CRON_SECRET,
   DB_MODE,
@@ -15,7 +21,7 @@ import {
 import { db, dbHealth } from "@/lib/db";
 import { dateTime } from "@/lib/format";
 import { channels } from "@/lib/notify";
-import { uploadsWritable } from "@/lib/storage";
+import { scannerStatus, uploadsWritable } from "@/lib/storage";
 
 export const metadata = { title: "Admin · System" };
 
@@ -29,10 +35,22 @@ const BADGE = {
 const WORD = { ok: "Working", fallback: "Fallback", error: "Problem" };
 
 export default async function SystemPage() {
-  const admin = await requireAdmin();
+  const admin = await requirePerm("system.view", "/admin/system");
+  const key = keyStatus();
+  const scan = scannerStatus();
   const [health, log] = await Promise.all([dbHealth(), db.list("notifications", { order: ["created_at", "desc"], limit: 60 })]);
   const up = uploadsWritable();
   const checks: Check[] = [
+    {
+      name: "Environment",
+      state: IS_PRODUCTION ? "ok" : "fallback",
+      detail: IS_PRODUCTION ? "Production: no sample data, no simulated payments, MFA required for staff." : `${APP_ENV}: a test site.${SIMULATE_PAYMENTS ? " Payments are simulated." : ""}`,
+      fix: IS_PRODUCTION ? undefined : "On the live site set APP_ENV=production.",
+    },
+    { name: "File encryption", state: key.ok ? "ok" : IS_PRODUCTION ? "error" : "fallback", detail: key.detail, fix: key.ok ? "Keep a copy of FILE_ENCRYPTION_KEY in the password manager: without it, uploaded files can't be read." : "Set FILE_ENCRYPTION_KEY (64 hex characters) and keep a copy offline." },
+    { name: "Virus scanning", state: scan.ok ? "ok" : "fallback", detail: scan.detail, fix: scan.ok ? undefined : "Ask the host whether ClamAV is installed and set CLAMSCAN_PATH." },
+    { name: "Staff MFA", state: REQUIRE_STAFF_MFA ? "ok" : IS_PRODUCTION ? "error" : "fallback", detail: REQUIRE_STAFF_MFA ? "Every staff sign-in needs an authenticator code." : "Off on this test site (REQUIRE_STAFF_MFA=no)." },
+    { name: "Error alerts", state: ALERT_EMAIL || STAFF_EMAIL ? "ok" : "fallback", detail: ALERT_EMAIL || STAFF_EMAIL ? `Errors and failed jobs email ${ALERT_EMAIL || STAFF_EMAIL}` : "No ALERT_EMAIL: errors are only in the server log." },
     {
       name: "Database",
       state: !health.ok ? "error" : DB_MODE === "mysql" ? "ok" : "fallback",

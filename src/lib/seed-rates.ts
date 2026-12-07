@@ -6,7 +6,6 @@ import type { DeliveryZone, FreightLane, RateSetting, ReferenceValue, TowingZone
  * rate cards and the licensed agent's confirmed rates before quoting a client.
  */
 const S: [string, string, number, string, boolean][] = [
-  ["fx_rate", "Customs exchange rate (₦ per US$)", 1356.69, "₦", true],
   ["duty_pct", "Import duty", 20, "% of CIF", true],
   ["vat_pct", "VAT", 7.5, "% of value plus charges", true],
   ["levy_used_pct", "Vehicle levy (NAC), used car", 5, "% of CIF", true],
@@ -18,7 +17,8 @@ const S: [string, string, number, string, boolean][] = [
   ["green_tax_cc_threshold", "Green tax engine threshold", 2000, "cc", true],
   ["max_age_years", "Age limit from date of manufacture", 12, "years", true],
   ["export_filing_usd", "US export filing (EEI, ITN, title, port receiving)", 250, "US$", false],
-  ["non_runner_usd", "Towing surcharge for non-runners", 150, "US$", false],
+  ["non_runner_usd", "Towing surcharge for non-runners and unknown condition", 150, "US$", false],
+  ["accident_usd", "Towing and handling surcharge, accident-damaged", 250, "US$", false],
   ["insurance_pct", "Marine insurance", 1.25, "% of price + freight", false],
   ["insurance_min_usd", "Marine insurance minimum", 100, "US$", false],
   ["port_roro_ngn", "Port, terminal and line charges, RoRo", 400000, "₦", true],
@@ -27,16 +27,30 @@ const S: [string, string, number, string, boolean][] = [
   ["fee_full_ngn", "Our fee, full service (price to be set)", 400000, "₦", false],
   ["fee_ship_only_ngn", "Our fee, ship only (price to be set)", 250000, "₦", false],
   ["fee_ship_support_ngn", "Our fee, ship plus support (price to be set)", 300000, "₦", false],
+  ["fee_clear_only_ngn", "Our fee, clearing only (price to be set)", 250000, "₦", false],
+  ["fee_clear_deliver_ngn", "Our fee, clearing and delivery (price to be set)", 300000, "₦", false],
+  ["clear_default_freight_usd", "Clearing only: freight assumed until the bill of lading is checked", 1200, "US$", false],
+  ["fee_upfront_pct", "Part of our fee billed with payment 1 (the rest before delivery or release)", 50, "%", false],
   ["quote_valid_days", "Days a quote is held", 7, "days", false],
   ["range_low_pct", "Likely range, low side", 7, "% of estimated lines", false],
   ["contingency_pct", "Likely range, high side (contingency)", 10, "% of estimated lines", false],
   ["bill_due_days", "Days to pay each bill", 3, "days", false],
   ["reprice_threshold_pct", "Stage 3: client must re-accept if the total moves more than", 5, "%", false],
-  ["fx_auto_update", "Update the exchange rate daily from the market feed (1 = yes, 0 = no)", 0, "", false],
-  ["fx_feed_rate", "Last market rate fetched (for reference)", 0, "₦", false],
+  ["fx_auto_propose", "Each morning, propose the market rate as the supplier rate for approval (1 = yes, 0 = no)", 0, "", false],
+  ["doc_reminder_days", "Remind clients of missing documents every", 2, "days", false],
 ];
 export const seedSettings = (): RateSetting[] =>
-  S.map(([key, label, value, unit, verify], i) => ({ key, label, value, unit, verify, sort: i }));
+  S.map(([key, label, value, unit, verify], i) => ({
+    key, label, value, unit, verify, sort: i,
+    source: "Blueprint v1.1 placeholder", effective_date: null, evidence_path: null, verified_by: null, verified_at: null,
+  }));
+
+/** Settings from v1 that the three separate exchange rates replace. */
+export const RETIRED_SETTINGS = ["fx_rate", "fx_auto_update", "fx_feed_rate"];
+/** v1's single exchange rate, used to start all three rates on an upgraded database. */
+export const PLACEHOLDER_FX = 1356.69;
+
+const SUP = (currency: string) => ({ supplier: "", currency, valid_until: null, exclusions: "", verified_at: null });
 
 const ZONES: [string, number, number, string, number][] = [
   ["New England, New York, New Jersey", 10, 149, "Newark, NJ", 300],
@@ -54,7 +68,7 @@ const ZONES: [string, number, number, string, number][] = [
   ["West Coast, Alaska, Hawaii", 900, 999, "Houston, TX", 1200],
 ];
 export const seedTowing = (): TowingZone[] =>
-  ZONES.map(([label, zip_from, zip_to, us_port, usd], i) => ({ id: `tz-${i + 1}`, label, zip_from, zip_to, us_port, usd }));
+  ZONES.map(([label, zip_from, zip_to, us_port, usd], i) => ({ id: `tz-${i + 1}`, label, zip_from, zip_to, us_port, usd, ...SUP("USD") }));
 
 const PORTS: [string, number][] = [
   ["Houston, TX", 0],
@@ -73,17 +87,17 @@ export const seedFreight = (): FreightLane[] =>
         method,
         size_class,
         usd: BASE[method][size_class] + adj,
-        valid_until: null,
+        ...SUP("USD"),
       })),
     ),
   );
 
 export const seedDelivery = (): DeliveryZone[] => [
-  { id: "dz-island", name: "Lagos Island, Lekki, Ajah, VI", ngn: 100000, sort: 1 },
-  { id: "dz-mainland", name: "Lagos Mainland (Ikeja, Surulere, Yaba)", ngn: 80000, sort: 2 },
-  { id: "dz-outer", name: "Outer Lagos (Ikorodu, Badagry, Epe)", ngn: 120000, sort: 3 },
-  { id: "dz-ogun", name: "Ogun State (Ota, Abeokuta)", ngn: 150000, sort: 4 },
-  { id: "dz-port", name: "Collect at the port", ngn: 0, sort: 9 },
+  { id: "dz-island", name: "Lagos Island, Lekki, Ajah, VI", ngn: 100000, sort: 1, ...SUP("NGN") },
+  { id: "dz-mainland", name: "Lagos Mainland (Ikeja, Surulere, Yaba)", ngn: 80000, sort: 2, ...SUP("NGN") },
+  { id: "dz-outer", name: "Outer Lagos (Ikorodu, Badagry, Epe)", ngn: 120000, sort: 3, ...SUP("NGN") },
+  { id: "dz-ogun", name: "Ogun State (Ota, Abeokuta)", ngn: 150000, sort: 4, ...SUP("NGN") },
+  { id: "dz-port", name: "Collect at the port", ngn: 0, sort: 9, ...SUP("NGN") },
 ];
 
 const REFS: [string, string, number, number, number][] = [

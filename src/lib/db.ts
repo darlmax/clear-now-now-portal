@@ -2,9 +2,10 @@ import "server-only";
 import fs from "node:fs";
 import path from "node:path";
 import mysql, { type Pool } from "mysql2/promise";
-import { ADMIN_EMAIL, ADMIN_PASSWORD, DB_MODE, MYSQL, SEED_DEMO_DATA, STORAGE_DIR } from "./config";
+import { ADMIN_EMAIL, ADMIN_PASSWORD, DB_MODE, IS_PRODUCTION, MYSQL, SEED_DEMO_DATA, STORAGE_DIR } from "./config";
 import { hashPassword } from "./password";
-import { BOOL_COLS, JSON_COLS, SCHEMA } from "./schema";
+import { migrateData } from "./migrate";
+import { BOOL_COLS, DEFAULTS, JSON_COLS, PK, SCHEMA, TABLE_DEFS } from "./schema";
 import { seedData } from "./seed";
 import { seedDelivery, seedFreight, seedRefs, seedSettings, seedTowing } from "./seed-rates";
 import type { TableName, Tables } from "./types";
@@ -21,14 +22,15 @@ export interface Db {
   list<T extends TableName>(t: T, opts?: ListOpts<T>): Promise<Row<T>[]>;
   get<T extends TableName>(t: T, where: Where<T>): Promise<Row<T> | null>;
   insert<T extends TableName>(t: T, row: Row<T>): Promise<Row<T>>;
-  update<T extends TableName>(t: T, where: Where<T>, patch: Partial<Row<T>>): Promise<void>;
+  /** Returns how many rows changed, so callers can make "only if still due" updates safely. */
+  update<T extends TableName>(t: T, where: Where<T>, patch: Partial<Row<T>>): Promise<number>;
   remove<T extends TableName>(t: T, where: Where<T>): Promise<void>;
 }
 
-const TABLES: TableName[] = [
-  "profiles", "credentials", "sessions", "auth_tokens", "quotes", "shipments", "stage_events", "messages", "payments",
-  "cost_actuals", "documents", "notifications", "rate_settings", "freight_lanes", "towing_zones", "delivery_zones", "reference_values",
-];
+export const TABLES = Object.keys(TABLE_DEFS) as TableName[];
+
+/** Financial and audit history: nothing in the portal may delete these rows. */
+const NO_DELETE = new Set<string>(["audit_log", "payments", "refunds", "payment_events", "approvals", "cost_actuals", "fx_rates", "stage_events"]);
 
 /* ---------------- MySQL / MariaDB (the host's database) ---------------- */
 
@@ -56,6 +58,7 @@ function encode(t: string, col: string, v: unknown) {
   return v;
 }
 function decode<T>(t: string, r: Record<string, unknown>): T {
+  for (const [k, v] of Object.entries(DEFAULTS[t] ?? {})) if (r[k] === undefined || (r[k] === null && v !== null)) r[k] = v;
   for (const c of JSON_COLS[t] ?? []) if (typeof r[c] === "string") r[c] = JSON.parse(r[c] as string);
   for (const c of BOOL_COLS[t] ?? []) r[c] = Boolean(r[c]);
   return r as T;
@@ -93,12 +96,14 @@ const mysqlDb: Db = {
   },
   async update(t, where, patch) {
     const cols = Object.keys(patch).filter((c) => (patch as Record<string, unknown>)[c] !== undefined);
-    if (!cols.length) return;
+    if (!cols.length) return 0;
     const w = whereSql(t, where as never);
     const vals = cols.map((c) => encode(t, c, (patch as Record<string, unknown>)[c]));
-    await pool().query(`UPDATE ${q(t)} SET ${cols.map((c) => `${q(c)} = ?`).join(", ")}${w.sql}`, [...vals, ...w.vals]);
+    const [res] = await pool().query(`UPDATE ${q(t)} SET ${cols.map((c) => `${q(c)} = ?`).join(", ")}${w.sql}`, [...vals, ...w.vals]);
+    return Number((res as { affectedRows?: number }).affectedRows ?? 0);
   },
   async remove(t, where) {
+    if (NO_DELETE.has(t)) throw new Error(`${t} is permanent history and can't be deleted`);
     const w = whereSql(t, where as never);
     if (!w.sql) throw new Error("Refusing to delete a whole table");
     await pool().query(`DELETE FROM ${q(t)}${w.sql}`, w.vals);
@@ -126,7 +131,7 @@ const matches = (row: Record<string, unknown>, where: Record<string, unknown>) =
 
 const fileDb: Db = {
   async list(t, opts = {}) {
-    let rows = readStore()[t] as Row<typeof t>[];
+    let rows = (readStore()[t] as Record<string, unknown>[]).map((r) => decode(t, { ...r })) as Row<typeof t>[];
     if (opts.where) rows = rows.filter((r) => matches(r as never, opts.where as never));
     if (opts.order) {
       const [k, dir] = opts.order;
@@ -150,12 +155,15 @@ const fileDb: Db = {
   },
   async update(t, where, patch) {
     const s = readStore() as unknown as Record<string, Record<string, unknown>[]>;
-    s[t] = s[t].map((r) => (matches(r, where as never) ? { ...r, ...patch } : r));
+    let n = 0;
+    s[t] = s[t].map((r) => (matches(decode(t, { ...r }), where as never) ? (n++, { ...r, ...patch }) : r));
     writeStore(s as unknown as Store);
+    return n;
   },
   async remove(t, where) {
+    if (NO_DELETE.has(t)) throw new Error(`${t} is permanent history and can't be deleted`);
     const s = readStore() as unknown as Record<string, Record<string, unknown>[]>;
-    s[t] = s[t].filter((r) => !matches(r, where as never));
+    s[t] = s[t].filter((r) => !matches(decode(t, { ...r }), where as never));
     writeStore(s as unknown as Store);
   },
 };
@@ -167,17 +175,33 @@ const raw: Db = DB_MODE === "mysql" ? mysqlDb : fileDb;
 export const uid = () => crypto.randomUUID();
 export const nowIso = () => new Date().toISOString();
 
+/** Adds columns that a newer version introduced to tables created by an older one. */
+async function addMissingColumns() {
+  const [rows] = await pool().query("SELECT TABLE_NAME AS t, COLUMN_NAME AS c FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE()");
+  const have = new Set((rows as { t: string; c: string }[]).map((r) => `${r.t}.${r.c}`));
+  for (const [t, d] of Object.entries(TABLE_DEFS)) {
+    let prev = PK[t] ?? "id";
+    for (const [c, type] of d.cols) {
+      if (!have.has(`${t}.${c}`)) await pool().query(`ALTER TABLE ${q(t)} ADD COLUMN ${q(c)} ${type} AFTER ${q(prev)}`);
+      prev = c;
+    }
+  }
+}
+
 async function bootstrap() {
-  if (DB_MODE === "mysql") for (const sql of SCHEMA) await pool().query(sql);
+  if (DB_MODE === "mysql") {
+    for (const sql of SCHEMA) await pool().query(sql);
+    await addMissingColumns();
+  }
 
   // Rate tables: fill any that are empty, and add any new setting keys from a later version.
   const fill = async <T extends TableName>(t: T, rows: Row<T>[]) => {
     if ((await raw.list(t, { limit: 1 })).length === 0) for (const r of rows) await raw.insert(t, r);
   };
-  const demo = SEED_DEMO_DATA && (await raw.list("shipments", { limit: 1 })).length === 0 && !(await raw.get("profiles", { id: "user-ada" }));
+  const demo = SEED_DEMO_DATA && !IS_PRODUCTION && (await raw.list("shipments", { limit: 1 })).length === 0 && !(await raw.get("profiles", { id: "user-ada" }));
   if (demo) {
     const d = seedData();
-    for (const t of TABLES) if (!["rate_settings", "freight_lanes", "towing_zones", "delivery_zones", "reference_values"].includes(t)) for (const r of d[t]) await raw.insert(t, r as never);
+    for (const t of TABLES) if (!["rate_settings", "freight_lanes", "towing_zones", "delivery_zones", "reference_values", "app_config"].includes(t)) for (const r of d[t] ?? []) await raw.insert(t, r as never);
   }
   const existing = new Set((await raw.list("rate_settings")).map((s) => s.key));
   for (const s of seedSettings()) if (!existing.has(s.key)) await raw.insert("rate_settings", s);
@@ -185,17 +209,20 @@ async function bootstrap() {
   await fill("towing_zones", seedTowing());
   await fill("delivery_zones", seedDelivery());
   await fill("reference_values", seedRefs());
+  await migrateData(raw, { seededNow: Boolean(demo) });
 
   // First staff account from ADMIN_EMAIL / ADMIN_PASSWORD.
   if (ADMIN_EMAIL && ADMIN_PASSWORD) {
     const cred = await raw.get("credentials", { email: ADMIN_EMAIL });
     if (!cred) {
       const id = uid();
-      await raw.insert("credentials", { id, email: ADMIN_EMAIL, hash: hashPassword(ADMIN_PASSWORD), created_at: nowIso() });
-      await raw.insert("profiles", { id, email: ADMIN_EMAIL, full_name: "Clear Now Now staff", phone: "", role: "admin", created_at: nowIso() });
+      await raw.insert("credentials", { id, email: ADMIN_EMAIL, hash: hashPassword(ADMIN_PASSWORD), mfa_secret: null, mfa_enabled: false, disabled: false, created_at: nowIso() });
+      await raw.insert("profiles", { id, email: ADMIN_EMAIL, full_name: "Clear Now Now owner", phone: "", role: "owner", account_type: "individual", whatsapp_opt_in: false, active: true, email_verified_at: nowIso(), created_at: nowIso() });
     } else {
+      // ADMIN_EMAIL is the founder's break-glass owner account: it is always an active owner.
       const p = await raw.get("profiles", { id: cred.id });
-      if (p && p.role !== "admin") await raw.update("profiles", { id: cred.id }, { role: "admin" });
+      if (p && (p.role !== "owner" || !p.active)) await raw.update("profiles", { id: cred.id }, { role: "owner", active: true });
+      if (cred.disabled) await raw.update("credentials", { id: cred.id }, { disabled: false });
     }
   }
 }
