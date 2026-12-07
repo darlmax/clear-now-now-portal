@@ -47,8 +47,8 @@ export async function signOffAction(_: R, fd: FormData): Promise<R> {
 export async function uploadSiteImageAction(_: R, fd: FormData): Promise<R> {
   const a = await permOrError("content.edit");
   if ("error" in a) return a;
-  const slot = String(fd.get("slot") ?? "") as "port" | "vessel" | "car";
-  if (!["port", "vessel", "car"].includes(slot)) return { error: "Unknown photo." };
+  const slot = String(fd.get("slot") ?? "") as "hero" | "port" | "vessel" | "car";
+  if (!["hero", "port", "vessel", "car"].includes(slot)) return { error: "Unknown photo." };
   let name = "";
   if (fd.get("clear") !== "1") {
     const r = await saveSiteImage(fd.get("file") as File);

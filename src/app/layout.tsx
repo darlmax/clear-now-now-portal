@@ -29,6 +29,9 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   return (
     <html lang="en" className={`${jakarta.variable} ${archivo.variable} h-full antialiased`}>
       <body className="flex min-h-full flex-col font-sans">
+        <noscript>
+          <style>{".cnn-reveal{opacity:1!important;transform:none!important}"}</style>
+        </noscript>
         {(DEMO_MODE || !PAYSTACK_SECRET_KEY || PAYSTACK_TEST) && !IS_PRODUCTION && (
           <div className="bg-amber print:hidden px-4 py-1.5 text-center text-xs font-bold text-navy">
             {DEMO_MODE

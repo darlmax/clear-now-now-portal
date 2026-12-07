@@ -86,6 +86,12 @@ const HOME_LABELS: Partial<Record<keyof HomepageText, string>> = {
   cta_quote: "Main button",
   cta_track: "Second button",
   hero_note: "Small note under the buttons",
+  card_caption: "Caption on the sample tracking card in the banner",
+  gallery_kicker: "Photo band small label",
+  gallery_heading: "Photo band heading",
+  gallery_text: "Photo band text",
+  journey_heading: "Journey section heading",
+  journey_text: "Journey section text",
   tiles_heading: "Heading above the service tiles",
   services_heading: "Heading above the service cards",
   services_intro: "Text under that heading",
@@ -109,6 +115,57 @@ export function HomepageEditor({ value, defaults, readOnly }: { value: HomepageT
         {(Object.keys(HOME_LABELS) as (keyof HomepageText)[]).map((k) => (
           <Field key={k} label={HOME_LABELS[k]!} value={(v[k] as string) ?? ""} placeholder={defaults[k] as string} long={((defaults[k] as string) ?? "").length > 70} readOnly={readOnly} onChange={(x) => set(k, x as never)} />
         ))}
+      </div>
+      <div>
+        <h3 className="font-extrabold">Banner photos</h3>
+        <p className="mb-2 text-xs text-ink-2">
+          Real photos that slowly fade from one to the next behind the headline. Paste a web address of a photo you are licensed to use (for example from Unsplash), or upload your own in the Photos section below, which then shows first. Wide photos of at least 1600 px look best.
+        </p>
+        <ListEditor
+          items={v.hero_photos}
+          setItems={(x) => set("hero_photos", x)}
+          blank={{ url: "", credit: "" }}
+          addLabel="Add a banner photo"
+          readOnly={readOnly}
+          render={(t, s) => (
+            <>
+              <Field label="Photo web address" value={t.url} onChange={(x) => s({ ...t, url: x.trim() })} readOnly={readOnly} />
+              <Field label="Credit or note (for your records)" value={t.credit} onChange={(x) => s({ ...t, credit: x })} readOnly={readOnly} />
+            </>
+          )}
+        />
+      </div>
+      <div>
+        <h3 className="mb-2 font-extrabold">Numbers under the banner</h3>
+        <ListEditor
+          items={v.stats}
+          setItems={(x) => set("stats", x)}
+          blank={{ value: "", label: "" }}
+          addLabel="Add a number"
+          readOnly={readOnly}
+          render={(t, s) => (
+            <>
+              <Field label="Number or short figure" value={t.value} onChange={(x) => s({ ...t, value: x })} readOnly={readOnly} />
+              <Field label="What it means" value={t.label} onChange={(x) => s({ ...t, label: x })} readOnly={readOnly} />
+            </>
+          )}
+        />
+      </div>
+      <div>
+        <h3 className="mb-2 font-extrabold">Journey steps (US to your door)</h3>
+        <ListEditor
+          items={v.journey}
+          setItems={(x) => set("journey", x)}
+          blank={{ title: "", text: "" }}
+          addLabel="Add a step"
+          readOnly={readOnly}
+          render={(t, s) => (
+            <>
+              <Field label="Step" value={t.title} onChange={(x) => s({ ...t, title: x })} readOnly={readOnly} />
+              <Field label="Text" long value={t.text} onChange={(x) => s({ ...t, text: x })} readOnly={readOnly} />
+            </>
+          )}
+        />
       </div>
       <div>
         <h3 className="mb-2 font-extrabold">Service tiles (&ldquo;What would you like us to handle?&rdquo;)</h3>
@@ -174,7 +231,7 @@ export function HomepageEditor({ value, defaults, readOnly }: { value: HomepageT
   );
 }
 
-function PhotoSlot({ slot, label, current, readOnly, base }: { slot: "port" | "vessel" | "car"; label: string; current: string; readOnly: boolean; base: string }) {
+function PhotoSlot({ slot, label, current, readOnly, base }: { slot: "hero" | "port" | "vessel" | "car"; label: string; current: string; readOnly: boolean; base: string }) {
   const [s, act, pending] = useActionState(uploadSiteImageAction, undefined);
   return (
     <div className="rounded-xl border border-line p-3 text-sm">
@@ -208,7 +265,8 @@ function PhotoSlot({ slot, label, current, readOnly, base }: { slot: "port" | "v
 
 export function PhotosEditor({ images, readOnly, base }: { images: HomepageText["images"]; readOnly: boolean; base: string }) {
   return (
-    <div className="grid gap-3 sm:grid-cols-3">
+    <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+      <PhotoSlot slot="hero" label="Banner background (wide, at least 1600 px)" current={images.hero} readOnly={readOnly} base={base} />
       <PhotoSlot slot="port" label="Large photo (port)" current={images.port} readOnly={readOnly} base={base} />
       <PhotoSlot slot="vessel" label="Small photo (vessel)" current={images.vessel} readOnly={readOnly} base={base} />
       <PhotoSlot slot="car" label="Small photo (car)" current={images.car} readOnly={readOnly} base={base} />

@@ -6,6 +6,9 @@ import type { Service } from "./types";
 
 export type Tile = { title: string; sub: string; link: string; icon: string };
 export type Promise_ = { title: string; text: string };
+export type HeroPhoto = { url: string; credit: string };
+export type Stat = { value: string; label: string };
+export type JourneyStep = { title: string; text: string };
 export type ServiceCard = { title: string; sub: string; link: string; items: string[] };
 export type HomepageText = {
   kicker: string;
@@ -15,6 +18,18 @@ export type HomepageText = {
   cta_quote: string;
   cta_track: string;
   hero_note: string;
+  /** Photos that fade into each other in the banner. A photo uploaded in the banner slot comes first. */
+  hero_photos: HeroPhoto[];
+  /** Numbers strip under the hero banner. */
+  stats: Stat[];
+  journey_heading: string;
+  journey_text: string;
+  journey: JourneyStep[];
+  /** Caption on the sample tracking card in the hero. */
+  card_caption: string;
+  gallery_kicker: string;
+  gallery_heading: string;
+  gallery_text: string;
   tiles_heading: string;
   tiles: Tile[];
   services_heading: string;
@@ -30,7 +45,7 @@ export type HomepageText = {
   cta_heading: string;
   cta_text: string;
   /** Uploaded photos (Staff > Wording > Homepage photos). Empty = built-in illustration. */
-  images: { port: string; vessel: string; car: string };
+  images: { hero: string; port: string; vessel: string; car: string };
 };
 
 export type QuoteText = {
@@ -72,6 +87,29 @@ export const HOMEPAGE_DEFAULT: HomepageText = {
   cta_quote: "Get an instant quote",
   cta_track: "Track my shipment",
   hero_note: "No hidden charges. Any extra charge comes with the official document, and you approve it first.",
+  hero_photos: [
+    { url: "https://images.unsplash.com/photo-1590496793907-4d66e2994b4d", credit: "Container ship loaded at dusk, Unsplash" },
+    { url: "https://images.unsplash.com/photo-1522674149721-b0191358dc5c", credit: "Vehicles on a cargo ship, Unsplash" },
+    { url: "https://images.unsplash.com/photo-1670121180530-cfcba4438038", credit: "Container carrier at the terminal, Nathan Cima on Unsplash" },
+  ],
+  stats: [
+    { value: "14", label: "stages tracked, each with proof" },
+    { value: "1 min", label: "to an itemised quote" },
+    { value: "4", label: "staged payments, each with a receipt" },
+    { value: "0", label: "hidden charges" },
+  ],
+  journey_heading: "From a US lot to your door",
+  journey_text: "One team, one price and one portal for the whole journey. You see where your car is at every step.",
+  journey: [
+    { title: "Picked up in the US", text: "Towed from the seller or auction with photos and a condition report." },
+    { title: "Shipped to Lagos", text: "RoRo or container, insured, with Form M registered before it sails." },
+    { title: "Cleared at the port", text: "PAAR, duty paid to Customs through the bank, examination and release." },
+    { title: "Delivered to you", text: "Driven or trucked to your door, with a signed handover." },
+  ],
+  card_caption: "Example of what you see in your portal",
+  gallery_kicker: "Port · Vessel · Your car",
+  gallery_heading: "We handle the hard part at the port",
+  gallery_text: "Our team and licensed agent work the terminal for you: duty, examination, release and gate-out, with a photo or paper for every step.",
   tiles_heading: "What would you like us to handle?",
   tiles: [
     { title: "Ship my car", sub: "USA to Nigeria", link: "/quote?service=ship_only", icon: "🚗" },
@@ -102,7 +140,7 @@ export const HOMEPAGE_DEFAULT: HomepageText = {
   reviews_heading: "What our clients say",
   cta_heading: "What will your car cost, door to door?",
   cta_text: "Left-hand drive and within the age limit. Enter the VIN or the make and model to see your itemised price.",
-  images: { port: "", vessel: "", car: "" },
+  images: { hero: "", port: "", vessel: "", car: "" },
 };
 
 export const QUOTE_DEFAULT: QuoteText = {
