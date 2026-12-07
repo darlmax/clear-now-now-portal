@@ -22,8 +22,10 @@ function Tile({ src, children, className }: { src: string | null; children: Reac
   );
 }
 
-export function HeroImagery() {
-  const photos = PHOTOS.map((p) => (has(p) ? `${BASE_PATH}/images/${p}` : null));
+/** `uploaded` are photo names from Staff > Wording; they win over files in public/images. */
+export function HeroImagery({ uploaded }: { uploaded?: { port: string; vessel: string; car: string } }) {
+  const up = uploaded ? [uploaded.port, uploaded.vessel, uploaded.car] : [];
+  const photos = PHOTOS.map((p, i) => (up[i] ? `${BASE_PATH}/site-images/${up[i]}` : has(p) ? `${BASE_PATH}/images/${p}` : null));
   return (
     <div className="grid grid-cols-[1.4fr_1fr] grid-rows-2 gap-2" aria-hidden>
       <Tile src={photos[0]} className="row-span-2 min-h-64 overflow-hidden rounded-2xl bg-[#1b3a66]">

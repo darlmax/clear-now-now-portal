@@ -4,7 +4,9 @@ import { useRef, useState, useTransition } from "react";
 import { quoteAction, saveQuoteAction } from "@/app/actions/quote";
 import { date } from "@/lib/format";
 import { BASE_PATH } from "@/lib/links";
-import type { DeliveryZone, QuoteInput, QuoteResult, Service } from "@/lib/types";
+import type { QuoteText } from "@/lib/content-defaults";
+import { ALL_SERVICES, type PayStageInfo } from "@/lib/stages";
+import type { DeliveryZone, PayStage, QuoteInput, QuoteResult, Service } from "@/lib/types";
 import { QuoteBreakdown } from "./QuoteBreakdown";
 
 const START: QuoteInput = {
@@ -37,13 +39,6 @@ const START: QuoteInput = {
   insurance_paid_usd: 0,
 };
 
-const SERVICES: [Service, string, string][] = [
-  ["full", "Full service", "We ship from the US, clear and deliver to your door"],
-  ["ship_only", "Ship only", "We ship; you take the papers in Lagos and clear yourself"],
-  ["ship_support", "Ship plus support", "We ship and help with Form M and an agent referral"],
-  ["clear_only", "Clearing only", "Your car is already shipped; we clear it at the port"],
-  ["clear_deliver", "Clearing and delivery", "Already shipped; we clear it and deliver it"],
-];
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
 function Choice<T extends string>({ name, value, options, onChange }: { name: string; value: T; options: [T, string, string?][]; onChange: (v: T) => void }) {
@@ -66,6 +61,10 @@ export type QuoteExtras = {
   consolidationNote: string;
   insurance: string;
   holdPolicy: string;
+  /** Wording from Staff > Wording. */
+  text: QuoteText;
+  serviceLabels: Record<Service, string>;
+  payNames: Record<Service, Record<PayStage, PayStageInfo>>;
 };
 
 export function QuoteForm({ zones, years, initialService, extras }: { zones: DeliveryZone[]; years: number[]; initialService?: Service; extras: QuoteExtras }) {
@@ -136,10 +135,10 @@ export function QuoteForm({ zones, years, initialService, extras }: { zones: Del
       <form onSubmit={submit} className="flex flex-col gap-6">
         <section className="card flex flex-col gap-4 p-5">
           <h2 className="flex items-center gap-2 text-lg font-extrabold">{step(1)} What do you need?</h2>
-          <Choice name="Service" value={f.service} onChange={(v) => set("service", v)} options={SERVICES} />
+          <Choice name="Service" value={f.service} onChange={(v) => set("service", v)} options={ALL_SERVICES.map((s) => [s, extras.serviceLabels[s], extras.text.service_subs[s]] as [Service, string, string])} />
           {clearing && (
             <p className="rounded-lg bg-mist px-3 py-2 text-xs text-ink-2">
-              For a car already on its way or already in Lagos. Your Form M must have been opened before the car was shipped; penalties for a late Form M are not covered in this price.
+              {extras.text.clearing_note}
             </p>
           )}
         </section>
@@ -340,9 +339,8 @@ export function QuoteForm({ zones, years, initialService, extras }: { zones: Del
       <div ref={resultRef} className="scroll-mt-20 lg:sticky lg:top-20 lg:self-start">
         {!result && (
           <div className="card flex flex-col gap-3 bg-mist p-6 text-sm text-ink-2">
-            <p className="text-lg font-extrabold text-navy">Your price shows here</p>
-            <p>One estimated total, line by line, with the payment each line falls in and when you pay it.</p>
-            <p>No account needed. To book, you create an account and your file opens at stage 1.</p>
+            <p className="text-lg font-extrabold text-navy">{extras.text.empty_title}</p>
+            <p>{extras.text.empty_text}</p>
             {shipsFromUs && sailing.length > 0 && (
               <div>
                 <p className="font-bold text-navy">Next sailings</p>
@@ -381,6 +379,8 @@ export function QuoteForm({ zones, years, initialService, extras }: { zones: Del
               indicative={result.indicative}
               warnings={result.warnings}
               review={result.review}
+              disclaimers={extras.text.disclaimers}
+              payNames={extras.payNames[f.service]}
             />
             <details className="card px-4 py-3 text-sm">
               <summary className="cursor-pointer font-bold">After the hold date, and insurance</summary>

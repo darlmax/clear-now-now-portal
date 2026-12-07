@@ -3,6 +3,7 @@ import { QuoteForm } from "@/components/QuoteForm";
 import { db } from "@/lib/db";
 import { getRateBook } from "@/lib/portal";
 import { getConfig } from "@/lib/settings";
+import { quoteText, serviceWording } from "@/lib/wording";
 import { ALL_SERVICES } from "@/lib/stages";
 import type { Service } from "@/lib/types";
 
@@ -10,7 +11,7 @@ export const metadata = { title: "Instant quote" };
 
 export default async function QuotePage({ searchParams }: { searchParams: Promise<{ service?: string }> }) {
   const { service } = await searchParams;
-  const [zones, { settings }, pt, sailings, note, insurance, policies] = await Promise.all([
+  const [zones, { settings }, pt, sailings, note, insurance, policies, text, words] = await Promise.all([
     db.list("delivery_zones", { order: ["sort", "asc"] }),
     getRateBook(),
     getConfig("port_times"),
@@ -18,6 +19,8 @@ export default async function QuotePage({ searchParams }: { searchParams: Promis
     getConfig("consolidation_note"),
     getConfig("insurance"),
     getConfig("policies"),
+    quoteText(),
+    serviceWording(),
   ]);
   const thisYear = new Date().getFullYear();
   const years = Array.from({ length: (settings.max_age_years ?? 12) + 4 }, (_, i) => thisYear + 1 - i);
@@ -25,9 +28,9 @@ export default async function QuotePage({ searchParams }: { searchParams: Promis
   return (
     <div className="mx-auto max-w-6xl px-4 py-8 sm:py-12">
       <p className="label-muted">Instant quote</p>
-      <h1 className="mt-1 text-3xl font-extrabold tracking-tight sm:text-4xl">Your car, priced in a minute</h1>
+      <h1 className="mt-1 text-3xl font-extrabold tracking-tight sm:text-4xl">{text.heading}</h1>
       <p className="mt-2 max-w-2xl text-ink-2">
-        Shipping from the US, clearing at Lagos, or both. You&apos;ll see one estimated price, line by line, and when each part is paid.{" "}
+        {text.intro}{" "}
         <Link href="/quote/find" className="font-bold text-sea underline">
           Find a saved quote
         </Link>
@@ -43,6 +46,8 @@ export default async function QuotePage({ searchParams }: { searchParams: Promis
             consolidationNote: note,
             insurance: `${insurance.covers}. Insured value: ${insurance.insured_value}.`,
             holdPolicy: policies.fx_after_hold,
+            text,
+            ...words,
           }}
         />
       </div>

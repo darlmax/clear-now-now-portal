@@ -1,7 +1,8 @@
 import { ngn, ngnShort, usd } from "@/lib/format";
 import { paymentSchedule } from "@/lib/quote";
-import { payStagesFor } from "@/lib/stages";
-import type { FxSnapshot, QuoteLine, Service } from "@/lib/types";
+import { payStagesFor, type PayStageInfo } from "@/lib/stages";
+import type { FxSnapshot, PayStage, QuoteLine, Service } from "@/lib/types";
+import { QUOTE_DEFAULT } from "@/lib/content-defaults";
 
 const GROUPS: { key: QuoteLine["group"]; label: string }[] = [
   { key: "shipping", label: "Shipping" },
@@ -16,14 +17,8 @@ const BASIS: Record<QuoteLine["basis"], string> = {
   fixed: "Fixed",
 };
 
-export const DISCLAIMERS = [
-  "This is an estimate. Customs duty, levies and VAT are set by Nigeria Customs on the PAAR, and that figure is final.",
-  "Duty is worked out at the Customs exchange rate. US$ costs use our customer rate. Both are shown above and can move after the hold date.",
-  "Customs may value the car above the price you paid.",
-  "Storage, demurrage and charges from a Customs query or late payment are extra.",
-  "Freight and US costs are held until the date shown, subject to space on the sailing.",
-  "Clearing is done under a Customs licensed agent, named in your agreement.",
-];
+/** Default small print; the live wording comes from Staff > Wording and is passed in as `disclaimers`. */
+export const DISCLAIMERS = QUOTE_DEFAULT.disclaimers;
 
 export function QuoteBreakdown({
   lines,
@@ -38,6 +33,8 @@ export function QuoteBreakdown({
   review = [],
   fxSnap,
   version,
+  disclaimers = DISCLAIMERS,
+  payNames,
 }: {
   lines: QuoteLine[];
   total: number;
@@ -51,10 +48,13 @@ export function QuoteBreakdown({
   review?: string[];
   fxSnap?: FxSnapshot | null;
   version?: string | null;
+  disclaimers?: string[];
+  /** Payment names as edited in Staff > Wording (client components can't read the saved wording themselves). */
+  payNames?: Record<PayStage, PayStageInfo>;
 }) {
   const usTotal = lines.reduce((a, l) => a + (l.usd ?? 0), 0);
   const schedule = service ? paymentSchedule(lines, service) : [];
-  const names = service ? payStagesFor(service) : null;
+  const names = payNames ?? (service ? payStagesFor(service) : null);
   return (
     <div className="flex flex-col gap-5">
       {indicative && (
@@ -168,7 +168,7 @@ export function QuoteBreakdown({
       <details className="card px-4 py-3 text-sm">
         <summary className="cursor-pointer font-bold">What this price means</summary>
         <ul className="mt-2 list-disc space-y-1 pl-5 text-ink-2">
-          {DISCLAIMERS.map((d) => (
+          {disclaimers.map((d) => (
             <li key={d}>{d}</li>
           ))}
         </ul>

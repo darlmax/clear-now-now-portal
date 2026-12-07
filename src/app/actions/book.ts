@@ -5,7 +5,7 @@ import { requireUser } from "@/lib/auth";
 import { AGREEMENT_VERSION } from "@/lib/config";
 import { db, nowIso, uid } from "@/lib/db";
 import { shipmentDefaults, stageEvent } from "@/lib/factory";
-import { notifyCustomer, notifyStaff } from "@/lib/notify";
+import { notifyClient, notifyStaff } from "@/lib/notify";
 import { nextShipmentRef } from "@/lib/portal";
 import { getConfig } from "@/lib/settings";
 import { isClearing, weDeliver } from "@/lib/stages";
@@ -83,7 +83,7 @@ export async function bookAction(_: { error?: string } | undefined, fd: FormData
     shipmentId: id,
     after: { ref: shipRef, quote: q.ref, total: q.total_ngn, agreement_version: AGREEMENT_VERSION, review, agreement: { company, insurance, policies, boundary: services[service] } },
   });
-  await notifyCustomer(user.id, "Booking received", `Your ${q.input.year} ${q.input.make} ${q.input.model} is booked (${shipRef}). Upload your documents to start the checks.`, `/shipments/${id}`);
+  await notifyClient(user.id, "booking", { vehicle: `${q.input.year} ${q.input.make} ${q.input.model}`, ref: shipRef }, `/shipments/${id}`);
   await notifyStaff(
     review.length ? "New booking: manual review needed" : "New booking",
     `${user.full_name} booked a ${q.input.year} ${q.input.make} ${q.input.model} (VIN ${vin}) from quote ${q.ref}, ₦${Math.round(q.total_ngn).toLocaleString()}.${review.length ? ` Review: ${review.join(" ")}` : ""}`,

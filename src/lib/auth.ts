@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { cache } from "react";
 import { audit } from "./audit";
 import { BASE_PATH, REQUIRE_STAFF_MFA, SITE_URL } from "./config";
+import { syncContent } from "./settings";
 import { decryptText } from "./crypto";
 import { db, nowIso, uid } from "./db";
 import { checkPassword, hashPassword } from "./password";
@@ -29,6 +30,7 @@ export type Me = Profile & { mfa_ok: boolean; mfa_enabled: boolean };
 
 /** The signed-in user, or null. Switched-off accounts are signed out everywhere. */
 export const getUser = cache(async (): Promise<Me | null> => {
+  await syncContent();
   const token = (await cookies()).get(COOKIE)?.value;
   if (!token || token.length < 20) return null;
   const s = await db.get("sessions", { id: sha(token) });

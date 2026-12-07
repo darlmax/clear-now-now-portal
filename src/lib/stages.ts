@@ -1,3 +1,4 @@
+import { contentOverrides, pickSet, setContentOverrides } from "./content";
 import type { PayStage, Service } from "./types";
 
 /**
@@ -98,7 +99,7 @@ const PAY_OVERRIDES: Partial<Record<Service, Partial<Record<StageKey, PayStage |
 export function stagesFor(service: Service): StageDef[] {
   const list = LISTS[service] ?? LISTS.full;
   return list.map((key, i) => {
-    const base = { ...S[key], ...(TITLE_OVERRIDES[service]?.[key] ?? {}) };
+    const base = pickSet({ ...S[key], ...(TITLE_OVERRIDES[service]?.[key] ?? {}) }, contentOverrides().stages?.[service]?.[key] as Partial<Base> | undefined);
     const po = PAY_OVERRIDES[service]?.[key];
     const pay = po === null ? undefined : po ?? base.pay;
     return { ...base, pay, no: i + 1 };
@@ -129,6 +130,13 @@ export const weShip = (s: Service) => !isClearing(s);
 
 export type PayStageInfo = { title: string; short: string; covers: string };
 export function payStagesFor(service: Service): Record<PayStage, PayStageInfo> {
+  const base = basePayStages(service);
+  const o = contentOverrides().pay?.[service];
+  if (!o) return base;
+  return { 1: pickSet(base[1], o[1]), 2: pickSet(base[2], o[2]), 3: pickSet(base[3], o[3]), 4: pickSet(base[4], o[4]) };
+}
+
+function basePayStages(service: Service): Record<PayStage, PayStageInfo> {
   if (isShipOnly(service))
     return {
       1: { title: "Payment 1 · Quote accepted", short: "Shipping and booking", covers: "Our fee, US towing, export filing, ocean freight and insurance" },
@@ -149,13 +157,32 @@ export function payStagesFor(service: Service): Record<PayStage, PayStageInfo> {
   };
 }
 
-export const SERVICE_LABEL: Record<Service, string> = {
+const BASE_SERVICE_LABEL: Record<Service, string> = {
   full: "Full service (ship, clear, deliver)",
   ship_only: "Ship only",
   ship_support: "Ship plus support",
   clear_only: "Clearing only",
   clear_deliver: "Clearing and delivery",
 };
+/** Service names: the owner's wording from Staff > Wording, else the default. */
+export const SERVICE_LABEL: Record<Service, string> = new Proxy(BASE_SERVICE_LABEL, {
+  get: (t, k: string) => contentOverrides().services?.[k as Service]?.label || t[k as Service],
+});
+export const DEFAULT_SERVICE_LABEL = BASE_SERVICE_LABEL;
+/** Stage defaults without the owner's wording, for the editor's placeholders. */
+export function defaultStagesFor(service: Service) {
+  const saved = contentOverrides();
+  setContentOverrides({});
+  try {
+    return stagesFor(service);
+  } finally {
+    setContentOverrides(saved);
+  }
+}
+export function defaultPayStagesFor(service: Service) {
+  return basePayStages(service);
+}
+
 
 /* ---------------- Documents ---------------- */
 
@@ -175,7 +202,14 @@ const CLEAR_DOCS: DocDef[] = [
   { kind: "form_m", label: "Form M approval (if already registered)", required: false, sensitive: false },
   { kind: "title", label: "Title or export certificate", required: false, sensitive: false },
 ];
-export const docChecklist = (service: Service) => (isClearing(service) ? CLEAR_DOCS : SHIP_DOCS);
+export const docChecklist = (service: Service): DocDef[] => {
+  const o = contentOverrides().docs;
+  const clear = isClearing(service);
+  const list = clear ? CLEAR_DOCS : SHIP_DOCS;
+  return o ? list.map((d) => pickSet(d, o[(clear ? "clear:" : "") + d.kind] as Partial<DocDef> | undefined)) : list;
+};
+/** Both checklists with their override keys, for the Wording editor. */
+export const DOC_LISTS = { ship: SHIP_DOCS.map((d) => ({ ...d, okey: d.kind })), clear: CLEAR_DOCS.map((d) => ({ ...d, okey: `clear:${d.kind}` })) };
 /** Older code paths. */
 export const DOC_CHECKLIST = SHIP_DOCS;
 export const SENSITIVE_KINDS = new Set(["id", "tin"]);

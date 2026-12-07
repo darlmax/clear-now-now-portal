@@ -12,6 +12,7 @@ const NAV: [string, string, Perm][] = [
   ["/admin/users", "Staff & users", "users.manage"],
   ["/admin/audit", "Audit log", "audit.view"],
   ["/admin/settings", "Settings", "system.view"],
+  ["/admin/wording", "Wording", "system.view"],
   ["/admin/launch", "Launch gate", "system.view"],
   ["/admin/system", "System check", "system.view"],
 ];

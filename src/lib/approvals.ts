@@ -1,7 +1,7 @@
 import "server-only";
 import { audit } from "./audit";
 import { db, nowIso, uid } from "./db";
-import { notifyCustomer, notifyStaff } from "./notify";
+import { notifyClient, notifyStaff } from "./notify";
 import { markPaid } from "./payments";
 import { can, type Perm } from "./roles";
 import type { Approval, ApprovalKind, Profile, TableName } from "./types";
@@ -143,14 +143,7 @@ async function apply(user: Actor, a: Approval) {
       await db.update("payments", { id: pay.id }, { status: next, approved_by: user.id });
       const s = await db.get("shipments", { id: pay.shipment_id });
       if (s)
-        await notifyCustomer(
-          s.user_id,
-          next === "due" ? "Payment due" : "Please review an extra charge",
-          next === "due"
-            ? `${s.ref}: ${pay.label}, ₦${Math.round(pay.amount_ngn).toLocaleString()}. Reason: ${pay.reason}. The official document is in your portal.`
-            : `${s.ref}: we need your approval for an extra charge of ₦${Math.round(pay.amount_ngn).toLocaleString()} (${pay.label}). Reason: ${pay.reason}. Please review it in your portal.`,
-          `/shipments/${s.id}`,
-        );
+        await notifyClient(s.user_id, next === "due" ? "extra_due" : "extra_review", { ref: s.ref, label: pay.label, amount: `₦${Math.round(pay.amount_ngn).toLocaleString()}`, reason: pay.reason }, `/shipments/${s.id}`);
       return;
     }
     case "actual_cost": {

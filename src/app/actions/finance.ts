@@ -7,7 +7,7 @@ import { permOrError, requireStaff, requireUser } from "@/lib/auth";
 import { db, nowIso, uid } from "@/lib/db";
 import { payment } from "@/lib/factory";
 import { fetchMarketRate, proposeFx, FX_LABEL } from "@/lib/fx";
-import { notifyCustomer, notifyStaff } from "@/lib/notify";
+import { notifyClient, notifyStaff } from "@/lib/notify";
 import { getShipmentFor, touchShipment } from "@/lib/portal";
 import { setting } from "@/lib/settings";
 import { saveUpload } from "@/lib/storage";
@@ -203,7 +203,7 @@ export async function markRefundPaidAction(_: R, fd: FormData): Promise<R> {
   if (!changed) return { error: "Already marked paid." };
   await audit(a.user, "refund.paid", "refund", r.id, { shipmentId: r.shipment_id, after: { amount_ngn: r.amount_ngn, reference: ref } });
   const s = await db.get("shipments", { id: r.shipment_id });
-  if (s) await notifyCustomer(s.user_id, "Refund sent", `${s.ref}: we have refunded ${naira(r.amount_ngn)} (${r.reason}). Bank reference ${ref}.`, `/shipments/${s.id}`);
+  if (s) await notifyClient(s.user_id, "refund_sent", { ref: s.ref, amount: naira(r.amount_ngn), reason: r.reason, reference: ref }, `/shipments/${s.id}`);
   refresh(r.shipment_id);
   return { ok: "Refund marked paid and the client told." };
 }

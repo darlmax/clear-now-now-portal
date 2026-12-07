@@ -6,7 +6,7 @@ import { requireUser } from "@/lib/auth";
 import { PAYSTACK_SECRET_KEY, SIMULATE_PAYMENTS, SITE_URL } from "@/lib/config";
 import { db, nowIso, uid } from "@/lib/db";
 import { message, stageEvent } from "@/lib/factory";
-import { notifyCustomer, notifyStaff, sendEmail } from "@/lib/notify";
+import { notifyClient, notifyStaff, sendEmail } from "@/lib/notify";
 import { markPaid } from "@/lib/payments";
 import { initializePayment } from "@/lib/paystack";
 import { getShipmentFor, randomRef, touchShipment } from "@/lib/portal";
@@ -62,7 +62,7 @@ export async function sendMessageAction(_: R, fd: FormData): Promise<R> {
       const p = await db.get("profiles", { id });
       if (p?.active) await sendEmail(null, p.email, `[Clear Now Now staff] Internal note on ${s.ref}`, `${user.full_name}: ${body}\n\nOpen the file: ${SITE_URL}/admin/shipments/${s.id}`);
     }
-  } else if (staff) await notifyCustomer(s.user_id, "New message", `New message from the Clear Now Now team about ${s.ref}.`, `/shipments/${s.id}`);
+  } else if (staff) await notifyClient(s.user_id, "new_message", { ref: s.ref }, `/shipments/${s.id}`);
   else await notifyStaff(`New message on ${s.ref}`, `${user.full_name} wrote: ${body}`, `/admin/shipments/${s.id}`);
   revalidatePath(`/shipments/${s.id}`);
   revalidatePath(`/admin/shipments/${s.id}`);

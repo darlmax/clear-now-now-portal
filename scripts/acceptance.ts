@@ -139,6 +139,21 @@ async function main() {
   const c = portClock({ ...s, current_stage: 9, arrived_at: arrived, terminal: "PTML" }, pt);
   check("delay: port clock warns near the end of free days", !!c && clockLevel(c) !== "ok", JSON.stringify(c));
 
+  // 12. Wording edited in the staff area reaches clients.
+  const { setConfig } = await import("../src/lib/settings");
+  const { setContentOverrides } = await import("../src/lib/content");
+  const { stagesFor, payStagesFor, SERVICE_LABEL, docChecklist } = await import("../src/lib/stages");
+  const { templateText } = await import("../src/lib/notify");
+  setContentOverrides({ services: { full: { label: "Door to door" } }, stages: { full: { booked: { title: "File opened" } } }, pay: { full: { 1: { title: "Deposit" } } }, docs: { tin: { label: "Your TIN" } } });
+  check("wording: service name editable", SERVICE_LABEL.full === "Door to door");
+  check("wording: stage title editable", stagesFor("full")[0].title === "File opened", stagesFor("full")[0].title);
+  check("wording: payment name editable", payStagesFor("full")[1].title === "Deposit");
+  check("wording: document label editable", docChecklist("full").some((d) => d.label === "Your TIN"));
+  setContentOverrides({});
+  check("wording: blank goes back to the original", SERVICE_LABEL.full !== "Door to door");
+  await setConfig("messages", { ...(await getConfig("messages")), templates: { bill_due: { subject: "x", text: "Pay {amount} now" } } }, "system");
+  check("wording: message templates editable", (await templateText("bill_due", { amount: "₦5" })) === "Pay ₦5 now");
+
   fs.rmSync(dir, { recursive: true, force: true });
   console.log(failed ? `\n${failed} check(s) failed` : "\nAll acceptance checks passed");
   process.exitCode = failed ? 1 : 0;

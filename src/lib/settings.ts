@@ -1,6 +1,8 @@
 import "server-only";
 import { cache } from "react";
 import { db, nowIso } from "./db";
+import { setContentOverrides, type ContentOverrides } from "./content";
+import { HOMEPAGE_DEFAULT, MESSAGES_DEFAULT, PAGES_DEFAULT, QUOTE_DEFAULT, type HomepageText, type MessagesText, type PagesText, type QuoteText } from "./content-defaults";
 import type { GateConfig } from "./stages";
 import type { Service } from "./types";
 
@@ -60,6 +62,12 @@ export type ConfigShape = {
   launch_signoff: Record<string, { name: string; at: string } | null>;
   /** Real client reviews only, added after the pilot with the client's permission. Hidden while empty. */
   testimonials: Testimonial[];
+  /** Owner's wording for services, stages, payments and documents (Staff > Wording). */
+  content: ContentOverrides;
+  homepage: HomepageText;
+  quote_text: QuoteText;
+  pages: PagesText;
+  messages: MessagesText;
 };
 export type Testimonial = { name: string; detail: string; quote: string };
 
@@ -135,6 +143,11 @@ export const CONFIG_DEFAULTS: ConfigShape = {
   stage_layout: 0,
   launch_signoff: { founder: null, agent: null, finance: null, developer: null },
   testimonials: [],
+  content: {},
+  homepage: HOMEPAGE_DEFAULT,
+  quote_text: QUOTE_DEFAULT,
+  pages: PAGES_DEFAULT,
+  messages: MESSAGES_DEFAULT,
 };
 
 export const getConfig = cache(async <K extends keyof ConfigShape>(key: K): Promise<ConfigShape[K]> => {
@@ -153,6 +166,15 @@ export async function setConfig<K extends keyof ConfigShape>(key: K, value: Conf
 }
 
 /** Rate setting value by key (numbers in Admin > Rates). */
+/** Loads the owner's wording for stages, payments, documents and services for this request. */
+export const syncContent = cache(async () => {
+  try {
+    setContentOverrides(await getConfig("content"));
+  } catch {
+    // keep defaults if the database isn't ready
+  }
+});
+
 /** Contact details for clients: Settings first, environment variables as the fallback. */
 export async function supportContact() {
   const c = await getConfig("company");

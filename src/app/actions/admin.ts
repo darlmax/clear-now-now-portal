@@ -4,7 +4,7 @@ import { audit } from "@/lib/audit";
 import { permOrError } from "@/lib/auth";
 import { db, nowIso, uid } from "@/lib/db";
 import { stageEvent, payment } from "@/lib/factory";
-import { notifyCustomer, notifyStaff } from "@/lib/notify";
+import { notifyClient, templateText, notifyStaff } from "@/lib/notify";
 import { getRateBook, loadShipmentBundle, touchShipment } from "@/lib/portal";
 import { computeQuote } from "@/lib/quote";
 import { can } from "@/lib/roles";
@@ -124,11 +124,11 @@ export async function completeStageAction(_: R, fd: FormData): Promise<R> {
     else {
       const p = await addStageBill(s, next.pay, billAmount, str(fd, "bill_label", 250) || payStagesFor(s.service)[next.pay].covers, me.id);
       await audit(me, "bill.stage_raised", "payment", p.id, { shipmentId: s.id, after: { pay_stage: p.pay_stage, amount_ngn: p.amount_ngn, label: p.label } });
-      billNote = ` Payment ${next.pay} of ₦${Math.round(billAmount).toLocaleString()} is now due.`;
+      billNote = await templateText("bill_due", { pay: next.pay, amount: `₦${Math.round(billAmount).toLocaleString()}` });
     }
   }
 
-  await notifyCustomer(s.user_id, next.title, `${vehicle(s)}: ${next.title}. ${note}${billNote}`, `/shipments/${s.id}`);
+  await notifyClient(s.user_id, "stage_done", { vehicle: vehicle(s), ref: s.ref, stage: next.title, note }, `/shipments/${s.id}`, billNote);
   refresh(s.id);
   return { ok: `Stage ${next.no} completed and the client notified.` };
 }
@@ -202,12 +202,7 @@ export async function addUpdateAction(_: R, fd: FormData): Promise<R> {
   const patch: Partial<Shipment> = kind === "issue" ? { status: "issue" } : kind === "delay" ? { delay_reason: note, delay_party: party, revised_eta: new Date(revised).toISOString() } : {};
   await touchShipment(s.id, patch);
   await audit(a.user, `shipment.${kind}`, "shipment", s.id, { shipmentId: s.id, after: { note, ...patch } });
-  await notifyCustomer(
-    s.user_id,
-    kind === "issue" ? "Action needed" : kind === "delay" ? "Delay on your file" : "Update",
-    kind === "delay" ? `${s.ref}: ${note} Responsible: ${party}. New estimated date: ${new Date(revised).toLocaleDateString("en-GB", { day: "numeric", month: "short" })}.` : `${s.ref}: ${note}`,
-    `/shipments/${s.id}`,
-  );
+  await notifyClient(s.user_id, kind, { ref: s.ref, note, party, date: kind === "delay" ? new Date(revised).toLocaleDateString("en-GB", { day: "numeric", month: "short" }) : "" }, `/shipments/${s.id}`);
   refresh(s.id);
   return { ok: kind === "issue" ? "Issue raised and the client told." : kind === "delay" ? "Delay recorded and the client told." : "Update posted." };
 }
@@ -259,14 +254,7 @@ export async function sendFirmQuoteAction(_: R, fd: FormData): Promise<R> {
   });
   await audit(a.user, "firm_quote.sent", "shipment", s.id, { shipmentId: s.id, before: { total: q.total_ngn }, after: { total, change_pct: Number(change.toFixed(2)), needs_client_ok: needsOk }, reason: note });
   const pct = `${change >= 0 ? "+" : ""}${change.toFixed(1)}%`;
-  await notifyCustomer(
-    s.user_id,
-    needsOk ? "Please review your firm quote" : "Firm quote confirmed",
-    needsOk
-      ? `${s.ref}: after checking your documents, the total is now ₦${total.toLocaleString()} (${pct} from your instant quote). Please review and accept it before Payment 1.`
-      : `${s.ref}: your firm quote is confirmed at ₦${total.toLocaleString()} (${pct} from your instant quote).`,
-    `/shipments/${s.id}`,
-  );
+  await notifyClient(s.user_id, needsOk ? "firm_review" : "firm_confirmed", { ref: s.ref, amount: `₦${total.toLocaleString()}`, change: pct }, `/shipments/${s.id}`);
   refresh(s.id);
   return { ok: needsOk ? `Sent. The total moved ${pct}, so the client must accept it.` : `Confirmed (${pct}, within ${threshold}%). You can complete the firm quote stage.` };
 }
@@ -284,7 +272,7 @@ export async function reviewAction(_: R, fd: FormData): Promise<R> {
   await audit(a.user, `review.${decision}`, "shipment", s.id, { shipmentId: s.id, before: { review_status: s.review_status }, after: { review_status: decision }, reason: note });
   if (decision === "rejected") {
     await touchShipment(s.id, { status: "issue" });
-    await notifyCustomer(s.user_id, "We need to talk about your file", `${s.ref}: our licensed agent could not pass the checks on this vehicle: ${note} We'll call you to agree next steps.`, `/shipments/${s.id}`);
+    await notifyClient(s.user_id, "review_failed", { ref: s.ref, note }, `/shipments/${s.id}`);
   }
   refresh(s.id);
   return { ok: decision === "cleared" ? "Review cleared." : "Review failed: the client has been told." };

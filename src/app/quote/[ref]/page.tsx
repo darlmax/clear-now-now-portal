@@ -7,6 +7,7 @@ import { QuoteBreakdown } from "@/components/QuoteBreakdown";
 import { db } from "@/lib/db";
 import { date, dateTime } from "@/lib/format";
 import { getConfig } from "@/lib/settings";
+import { quoteText, serviceWording } from "@/lib/wording";
 import { isClearing, SERVICE_LABEL } from "@/lib/stages";
 
 export const metadata = { title: "Saved quote", robots: { index: false } };
@@ -19,7 +20,7 @@ export default async function SavedQuote({ params, searchParams }: { params: Pro
   const { saved } = await searchParams;
   const q = await db.get("quotes", { ref });
   if (!q) notFound();
-  const [booked, company, policies] = await Promise.all([db.get("shipments", { quote_id: q.id }), getConfig("company"), getConfig("policies")]);
+  const [booked, company, policies, qt, words] = await Promise.all([db.get("shipments", { quote_id: q.id }), getConfig("company"), getConfig("policies"), quoteText(), serviceWording()]);
   const expired = new Date(q.expires_at) < new Date();
   const i = q.input;
   const clearing = isClearing(i.service);
@@ -63,6 +64,8 @@ export default async function SavedQuote({ params, searchParams }: { params: Pro
           warnings={q.warnings ?? []}
           review={q.review ?? []}
           version={q.rate_version}
+          disclaimers={qt.disclaimers}
+          payNames={words.payNames[i.service]}
         />
       </div>
       <p className="mt-4 text-xs text-ink-2">{policies.fx_after_hold}</p>

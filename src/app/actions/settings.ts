@@ -3,9 +3,10 @@ import { revalidatePath } from "next/cache";
 import { audit, diff } from "@/lib/audit";
 import { permOrError } from "@/lib/auth";
 import { CONFIG_DEFAULTS, getConfig, setConfig, type ConfigShape } from "@/lib/settings";
+import { saveSiteImage } from "@/lib/site-images";
 
 type R = { error?: string; ok?: string } | undefined;
-const EDITABLE: (keyof ConfigShape)[] = ["company", "insurance", "services", "port_times", "sailings", "consolidation_note", "policies", "stage_gates", "testimonials"];
+const EDITABLE: (keyof ConfigShape)[] = ["company", "insurance", "services", "port_times", "sailings", "consolidation_note", "policies", "stage_gates", "testimonials", "content", "homepage", "quote_text", "pages", "messages"];
 
 /** Saves one block of business content (company details, policies, gates...). Old and new values go to the audit log. */
 export async function saveConfigAction<K extends keyof ConfigShape>(key: K, value: ConfigShape[K]): Promise<R> {
@@ -38,4 +39,24 @@ export async function signOffAction(_: R, fd: FormData): Promise<R> {
   await audit(a.user, "launch.signoff", "app_config", who, { before: cur[who], after: next[who] });
   revalidatePath("/admin/launch");
   return { ok: name ? "Signed." : "Sign-off removed." };
+}
+
+/** Homepage photo upload (Staff > Wording). Empty file with clear=1 goes back to the built-in illustration. */
+export async function uploadSiteImageAction(_: R, fd: FormData): Promise<R> {
+  const a = await permOrError("settings.edit");
+  if ("error" in a) return a;
+  const slot = String(fd.get("slot") ?? "") as "port" | "vessel" | "car";
+  if (!["port", "vessel", "car"].includes(slot)) return { error: "Unknown photo." };
+  let name = "";
+  if (fd.get("clear") !== "1") {
+    const r = await saveSiteImage(fd.get("file") as File);
+    if (r.error) return { error: r.error };
+    name = r.name!;
+  }
+  const cur = await getConfig("homepage");
+  const next = { ...cur, images: { ...cur.images, [slot]: name } };
+  await setConfig("homepage", next, a.user.id);
+  await audit(a.user, "settings.changed", "app_config", `homepage.images.${slot}`, { before: cur.images?.[slot] ?? "", after: name });
+  revalidatePath("/", "layout");
+  return { ok: name ? "Photo saved. It now shows on the homepage." : "Photo removed." };
 }

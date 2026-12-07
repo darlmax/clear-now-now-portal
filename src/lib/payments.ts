@@ -1,7 +1,7 @@
 import "server-only";
 import { audit } from "./audit";
 import { db, nowIso, uid } from "./db";
-import { notifyCustomer, notifyStaff } from "./notify";
+import { notifyClient, notifyStaff } from "./notify";
 import { verifyPayment } from "./paystack";
 import type { Payment } from "./types";
 
@@ -17,7 +17,7 @@ export async function markPaid(p: Payment, method: NonNullable<Payment["method"]
   const s = await db.get("shipments", { id: p.shipment_id });
   if (!s) return true;
   await db.update("shipments", { id: s.id }, { updated_at: nowIso() });
-  await notifyCustomer(s.user_id, "Payment received", `We received your payment of ₦${Math.round(p.amount_ngn).toLocaleString()} for ${p.label} on ${s.ref}. Thank you. Your receipt is in your portal.`, `/shipments/${s.id}`);
+  await notifyClient(s.user_id, "payment_received", { ref: s.ref, label: p.label, amount: `₦${Math.round(p.amount_ngn).toLocaleString()}` }, `/shipments/${s.id}`);
   await notifyStaff(`Payment received on ${s.ref}`, `Payment ${p.pay_stage} (${p.label}), ₦${Math.round(p.amount_ngn).toLocaleString()}, paid by ${method}.`, `/admin/shipments/${s.id}`);
   return true;
 }

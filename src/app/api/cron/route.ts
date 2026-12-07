@@ -5,9 +5,9 @@ import { CRON_SECRET } from "@/lib/config";
 import { db, nowIso } from "@/lib/db";
 import { daysBetween } from "@/lib/format";
 import { fetchMarketRate, proposeFx } from "@/lib/fx";
-import { alertOps, notifyCustomer, notifyStaff } from "@/lib/notify";
+import { alertOps, notifyClient, notifyStaff } from "@/lib/notify";
 import { requestApproval } from "@/lib/approvals";
-import { getConfig } from "@/lib/settings";
+import { getConfig, syncContent } from "@/lib/settings";
 import { docChecklist, SENSITIVE_KINDS, stageByKey } from "@/lib/stages";
 import { purgeUpload } from "@/lib/storage";
 import { portClock } from "@/lib/workflow";
@@ -27,6 +27,7 @@ export async function GET(req: Request) {
   if (!CRON_SECRET) return NextResponse.json({ error: "Set CRON_SECRET first" }, { status: 503 });
   if (!same(key, CRON_SECRET)) return NextResponse.json({ error: "wrong key" }, { status: 401 });
 
+  await syncContent();
   const done: string[] = [];
   const failed: string[] = [];
   const now = new Date();
@@ -63,14 +64,7 @@ export async function GET(req: Request) {
       const s = ships.find((x) => x.id === p.shipment_id);
       if (!s) continue;
       const overdue = hoursLeft < 0;
-      await notifyCustomer(
-        s.user_id,
-        overdue ? "Payment overdue" : "Payment due tomorrow",
-        overdue
-          ? `${s.ref}: ${p.label} of ${ngn(p.amount_ngn)} is overdue. Late payment can hold the next step, and port storage that results is charged to you.`
-          : `${s.ref}: ${p.label} of ${ngn(p.amount_ngn)} is due by tomorrow.`,
-        `/shipments/${s.id}`,
-      );
+      await notifyClient(s.user_id, overdue ? "payment_overdue" : "payment_due_soon", { ref: s.ref, label: p.label, amount: ngn(p.amount_ngn) }, `/shipments/${s.id}`);
       if (overdue) await notifyStaff(`Overdue payment on ${s.ref}`, `${p.label}, ${ngn(p.amount_ngn)}, was due ${p.due_at.slice(0, 10)}.`, `/admin/shipments/${s.id}`, "payments.confirm");
       await db.update("payments", { id: p.id }, { last_reminder_at: nowIso() });
       done.push(`reminder ${s.ref} ${p.label}`);
@@ -89,7 +83,7 @@ export async function GET(req: Request) {
       const which = (c.storageDaysLeft ?? 99) <= (c.demurrageDaysLeft ?? 99) ? "terminal storage" : "shipping-line demurrage";
       const msg = left < 0 ? `${which} has been running for ${-left} day(s)` : left === 0 ? `${which} starts today` : `${which} starts in ${left} day(s)`;
       await notifyStaff(`Port time on ${s.ref}: ${msg}`, `${s.vehicle.year} ${s.vehicle.make} ${s.vehicle.model}, day ${c.day} at ${s.terminal ?? "terminal not set"}.`, `/admin/shipments/${s.id}`);
-      await notifyCustomer(s.user_id, "Port charges warning", `${s.ref}: ${msg}. Please settle anything outstanding so we can release your car before more charges build up.`, `/shipments/${s.id}`);
+      await notifyClient(s.user_id, "port_warning", { ref: s.ref, detail: msg }, `/shipments/${s.id}`);
       done.push(`port ${s.ref} ${msg}`);
     }
   });
@@ -104,7 +98,7 @@ export async function GET(req: Request) {
       const docs = await db.list("documents", { where: { shipment_id: s.id } });
       const missing = docChecklist(s.service).filter((d) => d.required && !docs.some((x) => x.kind === d.kind));
       if (!missing.length) continue;
-      await notifyCustomer(s.user_id, "Documents still needed", `${s.ref}: we still need ${missing.map((m) => m.label.split(". ")[0]).join(", ")}. Upload them in the portal so we can keep your car moving.`, `/shipments/${s.id}#documents`);
+      await notifyClient(s.user_id, "docs_needed", { ref: s.ref, docs: missing.map((m) => m.label.split(". ")[0]).join(", ") }, `/shipments/${s.id}#documents`);
       await db.update("shipments", { id: s.id }, { last_doc_reminder_at: nowIso() });
       done.push(`docs ${s.ref}`);
     }

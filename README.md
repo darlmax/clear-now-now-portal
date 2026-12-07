@@ -30,6 +30,7 @@ Online portal for shipping cars from the US to Nigeria, clearing them through Cu
 | Documents | `src/lib/storage.ts` | Encrypted at rest (AES-256-GCM), links expire, ID and tax documents need a specific permission and every opening is logged, PDFs with scripts refused, optional ClamAV, retention purge. |
 | Payments | `src/lib/payments.ts` | Paystack webhook signature required; status, reference, currency and exact amount verified; duplicates ignored; every event logged. |
 | Settings | `/admin/settings`, `/admin/launch` | Company and agent details, insurance, service boundaries, port free days, sailings, policies, stage gates, client reviews. Launch gate checklist with four sign-offs. |
+| Wording | `/admin/wording` | Everything clients read: homepage text, tiles, service cards and photos; service names, stage titles, proof, notes and typical days; payment names; document checklist; quote page text and small print; About, Terms and Privacy; every SMS, WhatsApp and email message. Blank = original wording. Audited. |
 | Legal and trust | `/about`, `/terms`, `/privacy`, `/refunds`, `/complaints` | Drafts built from the settings, flagged for lawyer review. Versioned service agreement accepted at booking, with a stored snapshot. |
 | Operations | `/api/health`, `scripts/backup.sh`, `deploy/PRODUCTION.md` | Health check for uptime monitors, error alerts by email, security headers, daily backups and restore test, incident steps. |
 
@@ -76,6 +77,7 @@ Follow [deploy/PRODUCTION.md](deploy/PRODUCTION.md) and the **Launch gate** page
 - `src/lib/roles.ts`, `approvals.ts`, `audit.ts`: permissions, maker-checker, audit log
 - `src/lib/workflow.ts`, `finance.ts`: gates, what's next, port clock, ledger
 - `src/lib/settings.ts`: business content edited in Settings (placeholders marked [to confirm])
+- `src/lib/content-defaults.ts`, `src/lib/content.ts`, `src/lib/wording.ts`: original wording and the layer that applies what staff save in Wording
 - `src/lib/crypto.ts`, `totp.ts`: file encryption, signed links, authenticator codes
 - `src/lib/db.ts`: data layer (MySQL, or a JSON file when no database is set) and first-start setup
 - `src/lib/schema.ts`: MySQL tables

@@ -17,6 +17,8 @@ import {
 } from "./config";
 import { db, nowIso, uid } from "./db";
 import { can, isStaff, type Perm } from "./roles";
+import { fill, MESSAGES_DEFAULT } from "./content-defaults";
+import { getConfig } from "./settings";
 import type { Notification, Profile } from "./types";
 
 type Result = { status: Notification["status"]; detail?: string };
@@ -130,15 +132,41 @@ export async function notifyCustomer(userId: string, subject: string, text: stri
     const user = await db.get("profiles", { id: userId });
     if (!user) return;
     const url = `${SITE_URL}${link}`;
+    const m = await getConfig("messages");
+    const vars = { name: user.full_name, first_name: firstName(user), link: url };
     await Promise.all([
-      user.phone ? sendSms(user.id, user.phone, `Clear Now Now: ${text} ${url}`.slice(0, 600)) : null,
+      user.phone ? sendSms(user.id, user.phone, `${m.sms_prefix || MESSAGES_DEFAULT.sms_prefix} ${text} ${url}`.slice(0, 600)) : null,
       // WhatsApp only for clients who opted in at sign-up or in their account.
       user.phone && user.whatsapp_opt_in ? sendWhatsApp(user.id, user.phone, { name: firstName(user), update: text, link: url }) : null,
-      sendEmail(user.id, user.email, `Clear Now Now: ${subject}`, `Hello ${user.full_name},\n\n${text}\n\nSee your file: ${url}\n\nClear Now Now · Ship · Clear · Deliver`),
+      sendEmail(user.id, user.email, `${m.sms_prefix || MESSAGES_DEFAULT.sms_prefix} ${subject}`, `${fill(m.email_greeting || MESSAGES_DEFAULT.email_greeting, vars)}\n\n${text}\n\n${fill(m.email_footer || MESSAGES_DEFAULT.email_footer, vars)}`),
     ]);
   } catch (e) {
     console.error("notify failed", e);
   }
+}
+
+/**
+ * Sends one of the client message templates (Staff > Wording > Messages). `extra` is appended
+ * to the text (e.g. the "payment now due" line after a stage message).
+ */
+/** Saved template over the default; a blank subject or message falls back to the original. */
+function pickTemplate(key: string, saved?: { subject?: string; text?: string }) {
+  const d = MESSAGES_DEFAULT.templates[key] ?? { subject: key, text: "" };
+  return { subject: saved?.subject?.trim() || d.subject, text: saved?.text?.trim() || d.text };
+}
+
+export async function notifyClient(userId: string, key: string, vars: Record<string, string | number | null | undefined>, link: string, extra = "") {
+  const m = await getConfig("messages");
+  const t = pickTemplate(key, m.templates?.[key]);
+  const text = [fill(t.text, vars).trim(), extra.trim()].filter(Boolean).join(" ");
+  await notifyCustomer(userId, fill(t.subject, vars), text, link);
+}
+
+/** A template's text on its own, e.g. the bill line added to a stage message. */
+export async function templateText(key: string, vars: Record<string, string | number | null | undefined>) {
+  const m = await getConfig("messages");
+  const t = pickTemplate(key, m.templates?.[key]);
+  return fill(t.text, vars);
 }
 
 const firstName = (u: Profile) => u.full_name.split(/\s+/)[0] || "there";
