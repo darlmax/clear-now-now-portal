@@ -1,9 +1,10 @@
+import Link from "next/link";
 import { addStaffAction, resetMfaAction, setActiveAction, setRoleAction } from "@/app/actions/users";
 import { ActionForm } from "@/components/AdminControls";
 import { requirePerm } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { date } from "@/lib/format";
-import { isStaff, PERMS, permsOf, ROLE_LABEL, ROLE_NOTE, STAFF_ROLES } from "@/lib/roles";
+import { can, isStaff, PERMS, permsOf, ROLE_LABEL, ROLE_NOTE, staffRoles } from "@/lib/roles";
 
 export const metadata = { title: "Staff · Users" };
 
@@ -71,7 +72,7 @@ export default async function UsersPage({ searchParams }: { searchParams: Promis
                           <input type="hidden" name="user_id" value={u.id} />
                           <select name="role" defaultValue={u.role === "admin" ? "owner" : u.role} className="input">
                             <option value="customer">Client (no staff access)</option>
-                            {STAFF_ROLES.map((r) => (
+                            {staffRoles().map((r) => (
                               <option key={r} value={r}>
                                 {ROLE_LABEL[r]}
                               </option>
@@ -109,7 +110,7 @@ export default async function UsersPage({ searchParams }: { searchParams: Promis
               <input name="email" type="email" className="input" placeholder="Work email" required />
               <input name="phone" className="input" placeholder="Phone" />
               <select name="role" className="input" defaultValue="operations">
-                {STAFF_ROLES.map((r) => (
+                {staffRoles().map((r) => (
                   <option key={r} value={r}>
                     {ROLE_LABEL[r]}
                   </option>
@@ -119,7 +120,12 @@ export default async function UsersPage({ searchParams }: { searchParams: Promis
           </section>
           <section className="card p-5 text-sm">
             <h2 className="mb-3 text-lg font-extrabold">What each role can do</h2>
-            {STAFF_ROLES.map((r) => (
+            {can(me.role, "roles.manage") && (
+              <Link href="/admin/roles" className="mb-2 block font-bold text-sea underline">
+                Change roles and permissions
+              </Link>
+            )}
+            {staffRoles().map((r) => (
               <details key={r} className="border-t border-line py-2 first:border-0">
                 <summary className="cursor-pointer font-bold">{ROLE_LABEL[r]}</summary>
                 <p className="mt-1 text-ink-2">{ROLE_NOTE[r]}</p>

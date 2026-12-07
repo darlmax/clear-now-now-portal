@@ -9,8 +9,10 @@ type R = { error?: string; ok?: string } | undefined;
 const EDITABLE: (keyof ConfigShape)[] = ["company", "insurance", "services", "port_times", "sailings", "consolidation_note", "policies", "stage_gates", "testimonials", "content", "homepage", "quote_text", "pages", "messages"];
 
 /** Saves one block of business content (company details, policies, gates...). Old and new values go to the audit log. */
+const WORDING: (keyof ConfigShape)[] = ["content", "homepage", "quote_text", "pages", "messages"];
+
 export async function saveConfigAction<K extends keyof ConfigShape>(key: K, value: ConfigShape[K]): Promise<R> {
-  const a = await permOrError("settings.edit");
+  const a = await permOrError(WORDING.includes(key) ? "content.edit" : "settings.edit");
   if ("error" in a) return a;
   if (!EDITABLE.includes(key)) return { error: "That setting can't be edited here." };
   const d = CONFIG_DEFAULTS[key];
@@ -43,7 +45,7 @@ export async function signOffAction(_: R, fd: FormData): Promise<R> {
 
 /** Homepage photo upload (Staff > Wording). Empty file with clear=1 goes back to the built-in illustration. */
 export async function uploadSiteImageAction(_: R, fd: FormData): Promise<R> {
-  const a = await permOrError("settings.edit");
+  const a = await permOrError("content.edit");
   if ("error" in a) return a;
   const slot = String(fd.get("slot") ?? "") as "port" | "vessel" | "car";
   if (!["port", "vessel", "car"].includes(slot)) return { error: "Unknown photo." };

@@ -22,7 +22,7 @@ function Section({ title, note, children, id }: { title: string; note: string; c
 const KINDS: FxKind[] = ["customs", "supplier", "customer"];
 
 export default async function RatesPage() {
-  const me = await requirePerm("rates.propose", "/admin/rates");
+  const me = await requirePerm("rates.view", "/admin/rates");
   const canPropose = can(me.role, "rates.propose");
   const [settings, freight, towing, delivery, refs, fxAll, pending, profiles] = await Promise.all([
     db.list("rate_settings", { order: ["sort", "asc"] }),

@@ -1,4 +1,5 @@
 import "server-only";
+import { setRoleOverrides, type RoleOverrides } from "./roles";
 import { cache } from "react";
 import { db, nowIso } from "./db";
 import { setContentOverrides, type ContentOverrides } from "./content";
@@ -64,6 +65,8 @@ export type ConfigShape = {
   testimonials: Testimonial[];
   /** Owner's wording for services, stages, payments and documents (Staff > Wording). */
   content: ContentOverrides;
+  /** Staff > Roles: permissions per role and added roles. */
+  roles: RoleOverrides;
   homepage: HomepageText;
   quote_text: QuoteText;
   pages: PagesText;
@@ -144,6 +147,7 @@ export const CONFIG_DEFAULTS: ConfigShape = {
   launch_signoff: { founder: null, agent: null, finance: null, developer: null },
   testimonials: [],
   content: {},
+  roles: {},
   homepage: HOMEPAGE_DEFAULT,
   quote_text: QUOTE_DEFAULT,
   pages: PAGES_DEFAULT,
@@ -169,7 +173,9 @@ export async function setConfig<K extends keyof ConfigShape>(key: K, value: Conf
 /** Loads the owner's wording for stages, payments, documents and services for this request. */
 export const syncContent = cache(async () => {
   try {
-    setContentOverrides(await getConfig("content"));
+    const [c, r] = await Promise.all([getConfig("content"), getConfig("roles")]);
+    setContentOverrides(c);
+    setRoleOverrides(r);
   } catch {
     // keep defaults if the database isn't ready
   }

@@ -4,7 +4,7 @@ import { csvResponse } from "@/lib/csv";
 import { financeBook } from "@/lib/finance";
 
 export async function GET(req: Request) {
-  const u = await staffForRoute("finance.view");
+  const u = await staffForRoute("finance.export");
   if (!u) return new Response("Not allowed", { status: 403 });
   const sp = Object.fromEntries(new URL(req.url).searchParams);
   const kind = sp.kind === "reconciliation" ? "reconciliation" : "transactions";

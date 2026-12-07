@@ -4,7 +4,7 @@ import { csvResponse } from "@/lib/csv";
 import { db } from "@/lib/db";
 
 export async function GET(req: Request) {
-  const u = await staffForRoute("audit.view");
+  const u = await staffForRoute("audit.export");
   if (!u) return new Response("Not allowed", { status: 403 });
   const sp = new URL(req.url).searchParams;
   const rows = (await db.list("audit_log", { order: ["created_at", "desc"] }))

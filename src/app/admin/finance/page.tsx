@@ -1,3 +1,4 @@
+import { can } from "@/lib/roles";
 import Link from "next/link";
 import { requirePerm } from "@/lib/auth";
 import { financeBook } from "@/lib/finance";
@@ -21,7 +22,7 @@ function Tile({ label, value, note, tone = "" }: { label: string; value: string;
 
 export default async function FinancePage({ searchParams }: { searchParams: Promise<SP> }) {
   const sp = await searchParams;
-  await requirePerm("finance.view", "/admin/finance");
+  const me = await requirePerm("finance.view", "/admin/finance");
   const { files, totals: t, profiles } = await financeBook(sp);
   const staff = profiles.filter((p) => isStaff(p.role));
   const qs = new URLSearchParams(Object.entries(sp).filter(([, v]) => v) as [string, string][]).toString();
@@ -34,14 +35,14 @@ export default async function FinancePage({ searchParams }: { searchParams: Prom
             Client money, supplier costs and our fee are kept apart. Duty, freight and port charges pass through to third parties and never count as our income. Savings owed back to clients are not profit.
           </p>
         </div>
-        <div className="flex gap-2">
+        {can(me.role, "finance.export") && (<div className="flex gap-2">
           <a href={`/admin/finance/export?kind=transactions${qs ? `&${qs}` : ""}`} className="btn-ghost !py-2 text-sm">
             Transactions CSV
           </a>
           <a href={`/admin/finance/export?kind=reconciliation${qs ? `&${qs}` : ""}`} className="btn-ghost !py-2 text-sm">
             Reconciliation CSV
           </a>
-        </div>
+        </div>)}
       </div>
 
       <form className="card mt-5 grid gap-2 p-4 sm:grid-cols-3 lg:grid-cols-[auto_auto_1fr_1fr_1fr_auto]">

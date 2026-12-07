@@ -1,6 +1,7 @@
 /** Staff roles from the pre-launch report (section 05). "admin" is the old single staff role, read as owner. */
 export type StaffRole = "owner" | "finance" | "operations" | "agent" | "support";
-export type Role = "customer" | StaffRole | "admin";
+/** Roles the owner adds in Staff > Roles have keys starting "r_". */
+export type Role = "customer" | StaffRole | "admin" | `r_${string}`;
 export type AccountType = "individual" | "dealer" | "commercial";
 
 export type Profile = {
