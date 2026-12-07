@@ -2,17 +2,30 @@
 import { useActionState } from "react";
 import { bookAction } from "@/app/actions/book";
 
-export function BookForm({ quoteRef, full, defaults }: { quoteRef: string; full: boolean; defaults: { name: string; phone: string; vin: string; zone: string } }) {
+export function BookForm({
+  quoteRef,
+  delivers,
+  clearing,
+  agreementVersion,
+  agreement,
+  defaults,
+}: {
+  quoteRef: string;
+  delivers: boolean;
+  clearing: boolean;
+  agreementVersion: string;
+  agreement: React.ReactNode;
+  defaults: { name: string; phone: string; vin: string; zone: string; bl: string };
+}) {
   const [state, action, pending] = useActionState(bookAction, undefined);
   return (
     <form action={action} className="flex flex-col gap-4">
       <input type="hidden" name="ref" value={quoteRef} />
+      <input type="hidden" name="agree_version" value={agreementVersion} />
       <label className="field">
         Importer&apos;s full name
         <input className="input" name="consignee_name" defaultValue={defaults.name} required />
-        <span className="text-xs font-normal text-ink-2">
-          You are the importer. The Form M, bill of lading and duty receipts must all carry this exact name.
-        </span>
+        <span className="text-xs font-normal text-ink-2">The Form M, bill of lading and duty receipts must all carry this exact name (a person or a registered company).</span>
       </label>
       <label className="field">
         Phone for updates
@@ -22,17 +35,28 @@ export function BookForm({ quoteRef, full, defaults }: { quoteRef: string; full:
         VIN
         <input className="input font-mono uppercase" name="vin" maxLength={17} defaultValue={defaults.vin} required />
       </label>
-      {full && (
+      {clearing && (
+        <label className="field">
+          Bill of lading number
+          <input className="input font-mono uppercase" name="bl_number" defaultValue={defaults.bl} required />
+        </label>
+      )}
+      {delivers && (
         <label className="field">
           Delivery address ({defaults.zone})
           <textarea className="input" name="delivery_address" rows={2} required placeholder="House number, street, area, landmark" />
         </label>
       )}
+      <div className="field">
+        The agreement
+        <div className="max-h-80 overflow-y-auto rounded-xl border border-line bg-mist/50 p-4 font-normal" tabIndex={0} aria-label="Service agreement">
+          {agreement}
+        </div>
+      </div>
       <label className="flex items-start gap-2 text-sm">
-        <input type="checkbox" name="agree" className="mt-1 size-4 accent-green" />
+        <input type="checkbox" name="agree" required className="mt-1 size-4 accent-green" />
         <span>
-          I confirm the car is left-hand drive, made within the age limit, has a clean title, and the price I gave is the real invoice price. I understand that the
-          quote is an estimate, the PAAR sets the final duty, and I pay in four stages, each with its official receipt.
+          I have read and accept the service agreement (version {agreementVersion}). I confirm the details I gave about the car are true and the price is the real invoice price.
         </span>
       </label>
       {state?.error && <p className="rounded-lg bg-danger/10 px-3 py-2 text-sm text-danger">{state.error}</p>}

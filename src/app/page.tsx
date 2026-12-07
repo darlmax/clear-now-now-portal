@@ -10,6 +10,14 @@ const SERVICES = [
   { title: "Clearing and delivery", sub: "From the Nigerian port to your doorstep.", href: "/quote?service=clear_deliver", items: ["Everything in Clearing only", "Gate-out with driver details", "Door delivery in Lagos and Ogun", "Full paper pack for registration"] },
 ];
 
+const TILES: [string, string, string, string][] = [
+  ["Ship my car", "USA to Nigeria", "/quote?service=ship_only", "🚗"],
+  ["Clear my car", "Already shipped", "/quote?service=clear_only", "📋"],
+  ["Ship a container", "International freight", "/cargo?service=ship_and_clear", "📦"],
+  ["Clear a container", "Customs and port clearance", "/cargo?service=clear_only", "🛃"],
+  ["Ship, clear and deliver", "Complete door-to-door service", "/quote?service=full", "🚚"],
+];
+
 const PROMISES = [
   ["Price in a minute", "An itemised estimate for the whole journey before you book, showing what goes to Customs, suppliers and us. No account needed."],
   ["Proof at every stage", "A stage turns green only when its receipt, photo or document is in your portal."],
@@ -18,7 +26,7 @@ const PROMISES = [
 ];
 
 export default async function Home() {
-  const company = await getConfig("company");
+  const [company, testimonials] = await Promise.all([getConfig("company"), getConfig("testimonials")]);
   const trust = [
     ["Licensed customs agent", company.agent_name !== TBC ? `${company.agent_name}, licence ${company.agent_licence}` : "Named in your agreement"],
     ["Registered company", company.cac_number !== TBC ? `CAC ${company.cac_number}` : "CAC number shown once registered"],
@@ -51,8 +59,27 @@ export default async function Home() {
         </div>
       </section>
 
+      <section className="mx-auto max-w-6xl px-4 pt-14">
+        <h2 className="text-3xl font-extrabold tracking-tight">What would you like us to handle?</h2>
+        <div className="mt-6 grid grid-cols-2 gap-3 lg:grid-cols-5">
+          {TILES.map(([title, sub, href, icon], i) => (
+            <Link
+              key={title}
+              href={href}
+              className={`card flex flex-col items-center gap-1.5 p-5 text-center transition hover:border-green hover:ring-2 hover:ring-green/20 ${i === TILES.length - 1 ? "col-span-2 lg:col-span-1" : ""}`}
+            >
+              <span className="text-3xl" aria-hidden>
+                {icon}
+              </span>
+              <span className="font-extrabold text-navy">{title}</span>
+              <span className="text-xs text-ink-2">{sub}</span>
+            </Link>
+          ))}
+        </div>
+      </section>
+
       <section className="mx-auto max-w-6xl px-4 py-14">
-        <h2 className="text-3xl font-extrabold tracking-tight">Choose your service</h2>
+        <h2 className="text-2xl font-extrabold tracking-tight">Car services compared</h2>
         <p className="mt-2 max-w-2xl text-ink-2">Take the full package, or only the part you need. Each service lists exactly what is included and what isn&apos;t.</p>
         <div className="mt-8 grid gap-4 md:grid-cols-2 lg:grid-cols-4">
           {SERVICES.map((s) => (
@@ -130,6 +157,23 @@ export default async function Home() {
           </Link>
         </p>
       </section>
+
+      {testimonials.length > 0 && (
+        <section className="mx-auto max-w-6xl px-4 pb-14">
+          <h2 className="text-3xl font-extrabold tracking-tight">What our clients say</h2>
+          <div className="mt-6 grid gap-4 md:grid-cols-3">
+            {testimonials.map((t) => (
+              <figure key={t.name + t.quote.slice(0, 20)} className="card p-5">
+                <blockquote className="text-sm">&ldquo;{t.quote}&rdquo;</blockquote>
+                <figcaption className="mt-3 text-xs font-bold text-ink-2">
+                  {t.name}
+                  {t.detail && ` · ${t.detail}`}
+                </figcaption>
+              </figure>
+            ))}
+          </div>
+        </section>
+      )}
 
       <section className="bg-mist">
         <div className="mx-auto max-w-6xl px-4 py-14 text-center">

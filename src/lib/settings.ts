@@ -56,7 +56,10 @@ export type ConfigShape = {
   stage_gates: GateConfig;
   stage_layout: number;
   launch_signoff: Record<string, { name: string; at: string } | null>;
+  /** Real client reviews only, added after the pilot with the client's permission. Hidden while empty. */
+  testimonials: Testimonial[];
 };
+export type Testimonial = { name: string; detail: string; quote: string };
 
 const THIRD = "Third-party costs (duty, freight, terminal, shipping line) are passed through at cost with receipts; they are not our fee.";
 
@@ -128,6 +131,7 @@ export const CONFIG_DEFAULTS: ConfigShape = {
   stage_gates: {},
   stage_layout: 0,
   launch_signoff: { founder: null, agent: null, finance: null, developer: null },
+  testimonials: [],
 };
 
 export const getConfig = cache(async <K extends keyof ConfigShape>(key: K): Promise<ConfigShape[K]> => {

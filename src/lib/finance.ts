@@ -115,3 +115,56 @@ export function shipmentLedger(s: Shipment, quote: Quote | null, payments: Payme
     realizedMargin: settled ? Math.round(net - Math.max(0, clientBalance ?? 0)) : null,
   };
 }
+
+export type FinanceFilter = { from?: string; to?: string; service?: string; staff?: string; q?: string };
+
+/** All files with their ledgers, filtered for the owner dashboard and exports. */
+export async function financeBook(f: FinanceFilter) {
+  const { db } = await import("./db");
+  const [ships, quotes, payments, actuals, refunds, profiles] = await Promise.all([
+    db.list("shipments", { order: ["created_at", "desc"] }),
+    db.list("quotes"),
+    db.list("payments"),
+    db.list("cost_actuals"),
+    db.list("refunds"),
+    db.list("profiles"),
+  ]);
+  const q = (f.q ?? "").toLowerCase();
+  const files = ships
+    .filter((s) => !f.from || s.created_at.slice(0, 10) >= f.from)
+    .filter((s) => !f.to || s.created_at.slice(0, 10) <= f.to)
+    .filter((s) => !f.service || s.service === f.service)
+    .filter((s) => !f.staff || s.assigned_to === f.staff)
+    .filter((s) => !q || s.ref.toLowerCase().includes(q) || profiles.find((p) => p.id === s.user_id)?.full_name.toLowerCase().includes(q))
+    .map((s) => {
+      const ps = payments.filter((p) => p.shipment_id === s.id);
+      const as = actuals.filter((a) => a.shipment_id === s.id);
+      const rs = refunds.filter((r) => r.shipment_id === s.id);
+      return { s, client: profiles.find((p) => p.id === s.user_id), payments: ps, actuals: as, refunds: rs, L: shipmentLedger(s, quotes.find((x) => x.id === s.quote_id) ?? null, ps, as, rs) };
+    });
+  const sum = (k: keyof Ledger) => files.reduce((a, x) => a + (Number(x.L[k]) || 0), 0);
+  const settled = files.filter((x) => x.L.settled);
+  return {
+    files,
+    profiles,
+    totals: {
+      count: files.length,
+      open: files.filter((x) => x.s.status !== "completed" && x.s.status !== "cancelled").length,
+      received: sum("received"),
+      outstanding: sum("outstanding"),
+      supplierOwed: sum("supplierOwed"),
+      supplierPaid: sum("supplierPaid"),
+      feeEarned: sum("feeEarned"),
+      directCosts: sum("passActual"),
+      refunded: sum("refunded"),
+      refundsOpen: sum("refundsOpen"),
+      estimatedMargin: sum("estimatedMargin"),
+      realizedMargin: settled.reduce((a, x) => a + (x.L.realizedMargin ?? 0), 0),
+      settledCount: settled.length,
+      owedToClients: settled.reduce((a, x) => a + Math.max(0, x.L.clientBalance ?? 0), 0),
+      fxBuffer: sum("fxBuffer"),
+      /** Client money held that is not yet spent on third parties nor earned as fee. */
+      clientFundsHeld: files.reduce((a, x) => a + Math.max(0, x.L.received - x.L.refunded - x.L.supplierPaid - x.L.feeEarned), 0),
+    },
+  };
+}

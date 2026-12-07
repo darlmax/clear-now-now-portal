@@ -7,6 +7,7 @@ import { db, nowIso, uid } from "@/lib/db";
 import { shipmentDefaults, stageEvent } from "@/lib/factory";
 import { notifyCustomer, notifyStaff } from "@/lib/notify";
 import { nextShipmentRef } from "@/lib/portal";
+import { getConfig } from "@/lib/settings";
 import { isClearing, weDeliver } from "@/lib/stages";
 
 export async function bookAction(_: { error?: string } | undefined, fd: FormData): Promise<{ error?: string } | undefined> {
@@ -76,7 +77,12 @@ export async function bookAction(_: { error?: string } | undefined, fd: FormData
       created_at: now,
     }),
   );
-  await audit(user, "shipment.booked", "shipment", id, { shipmentId: id, after: { ref: shipRef, quote: q.ref, total: q.total_ngn, agreement_version: AGREEMENT_VERSION, review } });
+  // Snapshot of the agreement wording the client accepted, so it can be shown exactly later.
+  const [company, insurance, policies, services] = await Promise.all([getConfig("company"), getConfig("insurance"), getConfig("policies"), getConfig("services")]);
+  await audit(user, "shipment.booked", "shipment", id, {
+    shipmentId: id,
+    after: { ref: shipRef, quote: q.ref, total: q.total_ngn, agreement_version: AGREEMENT_VERSION, review, agreement: { company, insurance, policies, boundary: services[service] } },
+  });
   await notifyCustomer(user.id, "Booking received", `Your ${q.input.year} ${q.input.make} ${q.input.model} is booked (${shipRef}). Upload your documents to start the checks.`, `/shipments/${id}`);
   await notifyStaff(
     review.length ? "New booking: manual review needed" : "New booking",

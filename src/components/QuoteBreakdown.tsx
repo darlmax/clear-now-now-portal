@@ -124,6 +124,10 @@ export function QuoteBreakdown({
               </li>
             ))}
           </ol>
+          <p className="mt-2 flex justify-between border-t border-line pt-2 text-sm font-extrabold">
+            <span>Total estimated payments</span>
+            <span>{ngn(schedule.reduce((a, x) => a + x.amount, 0))}</span>
+          </p>
           <p className="mt-2 text-xs text-ink-2">Payment 2 is the exact duty on your PAAR, which may differ from this estimate. You only pay each bill when that stage is reached.</p>
         </section>
       )}

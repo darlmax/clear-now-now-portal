@@ -5,7 +5,7 @@ import { permOrError } from "@/lib/auth";
 import { CONFIG_DEFAULTS, getConfig, setConfig, type ConfigShape } from "@/lib/settings";
 
 type R = { error?: string; ok?: string } | undefined;
-const EDITABLE: (keyof ConfigShape)[] = ["company", "insurance", "services", "port_times", "sailings", "consolidation_note", "policies", "stage_gates"];
+const EDITABLE: (keyof ConfigShape)[] = ["company", "insurance", "services", "port_times", "sailings", "consolidation_note", "policies", "stage_gates", "testimonials"];
 
 /** Saves one block of business content (company details, policies, gates...). Old and new values go to the audit log. */
 export async function saveConfigAction<K extends keyof ConfigShape>(key: K, value: ConfigShape[K]): Promise<R> {
