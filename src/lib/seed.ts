@@ -1,13 +1,13 @@
 import { hashPassword } from "./password";
 import { computeQuote, billFromQuote } from "./quote";
 import { seedDelivery, seedFreight, seedRefs, seedSettings, seedTowing } from "./seed-rates";
-import type { CostActual, Payment, QuoteInput, StageEvent } from "./types";
+import type { CostActual, Payment, QuoteInput, StageEvent, TableName, Tables } from "./types";
 
 export const DEMO_ADMIN = { email: "admin@clearnownow.test", password: "admin1234" };
 export const DEMO_CUSTOMER = { email: "ada@example.com", password: "demo1234" };
 
-/** Demo-mode starting data: rate tables, one admin, one customer and one car at stage 9. */
-export function seedData() {
+/** Demo starting data: rate tables, one admin, one customer and one car at stage 9. */
+export function seedData(): { [K in TableName]: Tables[K][] } {
   const settings = seedSettings();
   const book = {
     settings: Object.fromEntries(settings.map((s) => [s.key, s.value])),
@@ -100,6 +100,8 @@ export function seedData() {
     reference: `CNN-PAY-DEMO${p}`,
     due_at: day(p === 3 ? 2 : -30 + p * 10),
     paid_at: p === 3 ? null : day(-31 + p * 10),
+    method: p === 3 ? null : "paystack",
+    last_reminder_at: null,
     created_at: day(-33 + p * 10),
   }));
 
@@ -114,10 +116,12 @@ export function seedData() {
   const qa = (k: string) => q.lines.find((l) => l.key === k)!.ngn;
 
   return {
-    users: [
-      { id: adminId, email: DEMO_ADMIN.email, hash: hashPassword(DEMO_ADMIN.password) },
-      { id: custId, email: DEMO_CUSTOMER.email, hash: hashPassword(DEMO_CUSTOMER.password) },
+    credentials: [
+      { id: adminId, email: DEMO_ADMIN.email, hash: hashPassword(DEMO_ADMIN.password), created_at: day(-60) },
+      { id: custId, email: DEMO_CUSTOMER.email, hash: hashPassword(DEMO_CUSTOMER.password), created_at: day(-46) },
     ],
+    sessions: [],
+    auth_tokens: [],
     profiles: [
       { id: adminId, email: DEMO_ADMIN.email, full_name: "Clear Now Now Ops", phone: "+2348000000000", role: "admin", created_at: day(-60) },
       { id: custId, email: DEMO_CUSTOMER.email, full_name: "Ada Okafor", phone: "+2348031234567", role: "customer", created_at: day(-46) },
@@ -142,6 +146,13 @@ export function seedData() {
         vessel: "MSC Lagos Express",
         eta: day(-4),
         arrived_at: day(-4),
+        firm_lines: q.lines,
+        firm_total_ngn: q.total_ngn,
+        firm_status: "accepted",
+        firm_note: "Checked documents match the instant quote. No change.",
+        firm_sent_at: day(-36),
+        firm_decided_at: day(-36),
+        port_alert_day: 0,
         created_at: day(-45),
         updated_at: day(-1),
       },

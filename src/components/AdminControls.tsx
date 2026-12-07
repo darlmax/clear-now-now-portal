@@ -1,6 +1,6 @@
 "use client";
-import { useActionState, useEffect, useRef } from "react";
-import { addUpdateAction, completeStageAction, createBillAction, recordActualAction } from "@/app/actions/admin";
+import { useActionState, useEffect, useRef, useState } from "react";
+import { addUpdateAction, completeStageAction, createBillAction, recordActualAction, sendFirmQuoteAction, testMessageAction } from "@/app/actions/admin";
 import type { QuoteLine } from "@/lib/types";
 
 type R = { error?: string; ok?: string } | undefined;
@@ -172,6 +172,96 @@ export function ActualForm({ shipmentId, lines }: { shipmentId: string; lines: Q
       <Status s={state} />
       <button className="btn-ghost !py-2.5" disabled={pending}>
         Record actual with receipt
+      </button>
+    </form>
+  );
+}
+
+export function TestMessageForm({ defaultPhone, defaultEmail }: { defaultPhone: string; defaultEmail: string }) {
+  const [state, action, pending] = useActionState(testMessageAction, undefined);
+  return (
+    <form action={action} className="flex flex-col gap-2">
+      <div className="grid gap-2 sm:grid-cols-[auto_1fr_auto]">
+        <select name="channel" className="input" defaultValue="email" onChange={(e) => {
+          const to = e.currentTarget.form?.elements.namedItem("to") as HTMLInputElement | null;
+          if (to) to.value = e.currentTarget.value === "email" ? defaultEmail : defaultPhone;
+        }}>
+          <option value="email">Email</option>
+          <option value="sms">SMS</option>
+          <option value="whatsapp">WhatsApp</option>
+        </select>
+        <input name="to" className="input" defaultValue={defaultEmail} placeholder="Email or phone" required />
+        <button className="btn-navy !py-2.5" disabled={pending}>
+          {pending ? "Sending…" : "Send test"}
+        </button>
+      </div>
+      <Status s={state} />
+    </form>
+  );
+}
+
+export function FirmQuoteForm({
+  shipmentId,
+  lines,
+  total,
+  threshold,
+  current,
+}: {
+  shipmentId: string;
+  lines: QuoteLine[];
+  total: number;
+  threshold: number;
+  current: Record<string, number> | null;
+}) {
+  const [state, action, pending] = useActionState(sendFirmQuoteAction, undefined);
+  const [vals, setVals] = useState<Record<string, number>>(() => Object.fromEntries(lines.map((l) => [l.key, current?.[l.key] ?? l.ngn])));
+  const newTotal = Object.values(vals).reduce((a, b) => a + (Number(b) || 0), 0);
+  const pct = total ? ((newTotal - total) / total) * 100 : 0;
+  const needsOk = Math.abs(pct) > threshold;
+  return (
+    <form action={action} className="flex flex-col gap-3">
+      <input type="hidden" name="shipment_id" value={shipmentId} />
+      <div className="overflow-x-auto">
+        <table className="w-full min-w-[420px] text-sm">
+          <thead>
+            <tr className="text-left text-xs text-ink-2">
+              <th className="py-1 font-bold">Line</th>
+              <th className="py-1 text-right font-bold">Instant quote</th>
+              <th className="py-1 text-right font-bold">Firm (₦)</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-line">
+            {lines.map((l) => (
+              <tr key={l.key}>
+                <td className="py-1.5 pr-2">{l.label}</td>
+                <td className="py-1.5 text-right">{Math.round(l.ngn).toLocaleString()}</td>
+                <td className="py-1.5 text-right">
+                  <input
+                    name={`line_${l.key}`}
+                    type="number"
+                    min={0}
+                    className="input !w-32 !py-1.5 text-right"
+                    value={vals[l.key]}
+                    onChange={(e) => setVals((v) => ({ ...v, [l.key]: Number(e.target.value) }))}
+                  />
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <p className={`rounded-lg px-3 py-2 text-sm font-semibold ${needsOk ? "bg-amber/15" : "bg-green/10 text-green"}`}>
+        Firm total ₦{Math.round(newTotal).toLocaleString()} ({pct >= 0 ? "+" : ""}
+        {pct.toFixed(1)}% from the instant quote).{" "}
+        {needsOk ? `More than ${threshold}%: the client must accept it in the portal.` : `Within ${threshold}%: confirmed straight away.`}
+      </p>
+      <label className="field">
+        Note for the client (what changed and why)
+        <textarea name="note" className="input" rows={2} />
+      </label>
+      <Status s={state} />
+      <button className="btn-primary" disabled={pending}>
+        {pending ? "Sending…" : "Send firm quote"}
       </button>
     </form>
   );

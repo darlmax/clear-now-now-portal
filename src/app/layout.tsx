@@ -3,7 +3,7 @@ import { Archivo, Plus_Jakarta_Sans } from "next/font/google";
 import Link from "next/link";
 import { Logo } from "@/components/Logo";
 import { getUser } from "@/lib/auth";
-import { DEMO_MODE } from "@/lib/config";
+import { DEMO_MODE, PAYSTACK_SECRET_KEY, PAYSTACK_TEST, SUPPORT_WHATSAPP } from "@/lib/config";
 import { logoutAction } from "./actions/auth";
 import "./globals.css";
 
@@ -21,9 +21,13 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   return (
     <html lang="en" className={`${jakarta.variable} ${archivo.variable} h-full antialiased`}>
       <body className="flex min-h-full flex-col font-sans">
-        {DEMO_MODE && (
+        {(DEMO_MODE || !PAYSTACK_SECRET_KEY || PAYSTACK_TEST) && (
           <div className="bg-amber px-4 py-1.5 text-center text-xs font-bold text-navy">
-            Demo mode: data is stored locally, payments and SMS are simulated.
+            {DEMO_MODE
+              ? "Demo mode: data is kept in a local file and payments are simulated."
+              : PAYSTACK_TEST
+                ? "Test site: payments use Paystack test mode, no real money moves."
+                : "Test site: payments are simulated until Paystack is connected."}
           </div>
         )}
         <header className="sticky top-0 z-30 border-b border-white/10 bg-navy text-white">
@@ -44,6 +48,9 @@ export default async function RootLayout({ children }: { children: React.ReactNo
                   )}
                   <Link href="/dashboard" className="rounded-lg px-3 py-2 hover:bg-white/10">
                     My cars
+                  </Link>
+                  <Link href="/account" className="hidden rounded-lg px-3 py-2 hover:bg-white/10 sm:block">
+                    Account
                   </Link>
                   <form action={logoutAction}>
                     <button className="rounded-lg px-3 py-2 text-white/70 hover:bg-white/10 hover:text-white">Sign out</button>
@@ -71,6 +78,15 @@ export default async function RootLayout({ children }: { children: React.ReactNo
             <Logo size={26} />
             <p className="max-w-xl">
               Clearing is done under a Customs licensed agent, named in your agreement. Duty, levies and VAT are set by Nigeria Customs on the PAAR.
+              {SUPPORT_WHATSAPP && (
+                <>
+                  {" "}
+                  <a className="font-bold text-sea underline" href={`https://wa.me/${SUPPORT_WHATSAPP}`} target="_blank" rel="noopener">
+                    Chat with us on WhatsApp
+                  </a>
+                  .
+                </>
+              )}
             </p>
           </div>
         </footer>

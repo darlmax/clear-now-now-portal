@@ -3,6 +3,7 @@ import { useRouter } from "next/navigation";
 import { useRef, useState, useTransition } from "react";
 import { quoteAction, saveQuoteAction } from "@/app/actions/quote";
 import { date } from "@/lib/format";
+import { BASE_PATH } from "@/lib/links";
 import type { DeliveryZone, QuoteInput, QuoteResult } from "@/lib/types";
 import { QuoteBreakdown } from "./QuoteBreakdown";
 
@@ -58,7 +59,7 @@ export function QuoteForm({ zones, years }: { zones: DeliveryZone[]; years: numb
   async function lookupVin() {
     setVinMsg("Looking up…");
     try {
-      const res = await fetch(`/api/vin/${encodeURIComponent(f.vin.trim())}`);
+      const res = await fetch(`${BASE_PATH}/api/vin/${encodeURIComponent(f.vin.trim())}`);
       const j = await res.json();
       if (!res.ok) return setVinMsg(j.error);
       setF((p) => ({

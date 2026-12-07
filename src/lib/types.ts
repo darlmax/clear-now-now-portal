@@ -97,9 +97,20 @@ export type Shipment = {
   vessel: string | null;
   eta: string | null;
   arrived_at: string | null;
+  /** Stage 3 firm quote: the re-priced lines after documents are checked. */
+  firm_lines: QuoteLine[] | null;
+  firm_total_ngn: number | null;
+  firm_status: FirmStatus;
+  firm_note: string | null;
+  firm_sent_at: string | null;
+  firm_decided_at: string | null;
+  /** Highest port-clock warning already sent (0, 20, 25 or 30 days). */
+  port_alert_day: number;
   created_at: string;
   updated_at: string;
 };
+
+export type FirmStatus = "none" | "awaiting_client" | "accepted" | "declined";
 
 export type StageEvent = {
   id: string;
@@ -134,6 +145,9 @@ export type Payment = {
   reference: string;
   due_at: string;
   paid_at: string | null;
+  /** paystack, bank transfer (marked by staff) or simulated when no Paystack key is set */
+  method: "paystack" | "transfer" | "simulated" | null;
+  last_reminder_at: string | null;
   created_at: string;
 };
 
@@ -201,7 +215,7 @@ export type ReferenceValue = {
 
 export type Notification = {
   id: string;
-  user_id: string;
+  user_id: string | null;
   channel: "sms" | "whatsapp" | "email";
   to: string;
   body: string;
@@ -209,7 +223,15 @@ export type Notification = {
   created_at: string;
 };
 
+/** Sign-in data, kept apart from profiles so it never reaches a page. */
+export type Credential = { id: string; email: string; hash: string; created_at: string };
+export type Session = { id: string; user_id: string; expires_at: string; created_at: string };
+export type AuthToken = { id: string; user_id: string; kind: "reset"; expires_at: string; created_at: string };
+
 export type Tables = {
+  credentials: Credential;
+  sessions: Session;
+  auth_tokens: AuthToken;
   profiles: Profile;
   quotes: Quote;
   shipments: Shipment;

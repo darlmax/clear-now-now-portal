@@ -43,3 +43,5 @@ next-env.d.ts
 
 # demo-mode local data
 /.data
+/storage
+/deploy/build

@@ -1,10 +1,13 @@
 import "server-only";
 import fs from "node:fs";
 import path from "node:path";
-import { createClient, type SupabaseClient } from "@supabase/supabase-js";
-import { DEMO_MODE, SUPABASE_SERVICE_ROLE_KEY, SUPABASE_URL } from "./config";
-import type { TableName, Tables } from "./types";
+import mysql, { type Pool } from "mysql2/promise";
+import { ADMIN_EMAIL, ADMIN_PASSWORD, DB_MODE, MYSQL, SEED_DEMO_DATA, STORAGE_DIR } from "./config";
+import { hashPassword } from "./password";
+import { BOOL_COLS, JSON_COLS, SCHEMA } from "./schema";
 import { seedData } from "./seed";
+import { seedDelivery, seedFreight, seedRefs, seedSettings, seedTowing } from "./seed-rates";
+import type { TableName, Tables } from "./types";
 
 type Row<T extends TableName> = Tables[T];
 type Where<T extends TableName> = Partial<Row<T>>;
@@ -22,73 +25,108 @@ export interface Db {
   remove<T extends TableName>(t: T, where: Where<T>): Promise<void>;
 }
 
-/* ---------------- Supabase (production) ---------------- */
+const TABLES: TableName[] = [
+  "profiles", "credentials", "sessions", "auth_tokens", "quotes", "shipments", "stage_events", "messages", "payments",
+  "cost_actuals", "documents", "notifications", "rate_settings", "freight_lanes", "towing_zones", "delivery_zones", "reference_values",
+];
 
-let sb: SupabaseClient | null = null;
-/** Service-role client. Server only: every caller checks the user's rights first. */
-export function serviceClient() {
-  if (!sb) sb = createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, { auth: { persistSession: false } });
-  return sb;
+/* ---------------- MySQL / MariaDB (the host's database) ---------------- */
+
+const g = globalThis as unknown as { __cnnPool?: Pool; __cnnReady?: Promise<void> | null };
+export function pool() {
+  if (!g.__cnnPool) {
+    g.__cnnPool = mysql.createPool({
+      ...MYSQL,
+      connectionLimit: 5,
+      decimalNumbers: true,
+      charset: "utf8mb4",
+      waitForConnections: true,
+      enableKeepAlive: true,
+    });
+  }
+  return g.__cnnPool;
 }
 
-const supabaseDb: Db = {
+const q = (id: string) => "`" + id.replace(/`/g, "") + "`";
+
+function encode(t: string, col: string, v: unknown) {
+  if (v === undefined) return null;
+  if (JSON_COLS[t]?.includes(col)) return v === null ? null : JSON.stringify(v);
+  if (typeof v === "boolean") return v ? 1 : 0;
+  return v;
+}
+function decode<T>(t: string, r: Record<string, unknown>): T {
+  for (const c of JSON_COLS[t] ?? []) if (typeof r[c] === "string") r[c] = JSON.parse(r[c] as string);
+  for (const c of BOOL_COLS[t] ?? []) r[c] = Boolean(r[c]);
+  return r as T;
+}
+function whereSql(t: string, where: Record<string, unknown> = {}) {
+  const parts: string[] = [];
+  const vals: unknown[] = [];
+  for (const [k, v] of Object.entries(where)) {
+    if (v === null) parts.push(`${q(k)} IS NULL`);
+    else {
+      parts.push(`${q(k)} = ?`);
+      vals.push(encode(t, k, v));
+    }
+  }
+  return { sql: parts.length ? ` WHERE ${parts.join(" AND ")}` : "", vals };
+}
+
+const mysqlDb: Db = {
   async list(t, opts = {}) {
-    let q = serviceClient().from(t).select("*");
-    for (const [k, v] of Object.entries(opts.where ?? {})) q = v === null ? q.is(k, null) : q.eq(k, v as never);
-    if (opts.order) q = q.order(opts.order[0], { ascending: opts.order[1] === "asc" });
-    if (opts.limit) q = q.limit(opts.limit);
-    const { data, error } = await q;
-    if (error) throw new Error(`${t}: ${error.message}`);
-    return (data ?? []) as never;
+    const w = whereSql(t, opts.where as never);
+    let sql = `SELECT * FROM ${q(t)}${w.sql}`;
+    if (opts.order) sql += ` ORDER BY ${q(opts.order[0])} ${opts.order[1] === "asc" ? "ASC" : "DESC"}`;
+    if (opts.limit) sql += ` LIMIT ${Math.floor(opts.limit)}`;
+    const [rows] = await pool().query(sql, w.vals);
+    return (rows as Record<string, unknown>[]).map((r) => decode(t, r));
   },
   async get(t, where) {
-    const rows = await supabaseDb.list(t, { where, limit: 1 });
-    return rows[0] ?? null;
+    return (await mysqlDb.list(t, { where, limit: 1 }))[0] ?? null;
   },
   async insert(t, row) {
-    const { data, error } = await serviceClient().from(t).insert(row as never).select().single();
-    if (error) throw new Error(`${t}: ${error.message}`);
-    return data as never;
+    const cols = Object.keys(row);
+    const vals = cols.map((c) => encode(t, c, (row as Record<string, unknown>)[c]));
+    await pool().query(`INSERT INTO ${q(t)} (${cols.map(q).join(", ")}) VALUES (${cols.map(() => "?").join(", ")})`, vals);
+    return row;
   },
   async update(t, where, patch) {
-    let q = serviceClient().from(t).update(patch as never);
-    for (const [k, v] of Object.entries(where)) q = q.eq(k, v as never);
-    const { error } = await q;
-    if (error) throw new Error(`${t}: ${error.message}`);
+    const cols = Object.keys(patch).filter((c) => (patch as Record<string, unknown>)[c] !== undefined);
+    if (!cols.length) return;
+    const w = whereSql(t, where as never);
+    const vals = cols.map((c) => encode(t, c, (patch as Record<string, unknown>)[c]));
+    await pool().query(`UPDATE ${q(t)} SET ${cols.map((c) => `${q(c)} = ?`).join(", ")}${w.sql}`, [...vals, ...w.vals]);
   },
   async remove(t, where) {
-    let q = serviceClient().from(t).delete();
-    for (const [k, v] of Object.entries(where)) q = q.eq(k, v as never);
-    const { error } = await q;
-    if (error) throw new Error(`${t}: ${error.message}`);
+    const w = whereSql(t, where as never);
+    if (!w.sql) throw new Error("Refusing to delete a whole table");
+    await pool().query(`DELETE FROM ${q(t)}${w.sql}`, w.vals);
   },
 };
 
-/* ---------------- Demo mode (local JSON file) ---------------- */
+/* ---------------- File mode (no database configured) ---------------- */
 
-export const DATA_DIR = path.join(process.cwd(), ".data");
-const DB_FILE = path.join(DATA_DIR, "db.json");
-type Store = { [K in TableName]: Row<K>[] } & { users?: { id: string; email: string; hash: string }[] };
+export const DATA_FILE = path.join(STORAGE_DIR, "data.json");
+type Store = { [K in TableName]: Row<K>[] };
 
-export function readStore(): Store {
-  if (!fs.existsSync(DB_FILE)) {
-    fs.mkdirSync(DATA_DIR, { recursive: true });
-    writeStore(seedData() as Store);
-  }
-  return JSON.parse(fs.readFileSync(DB_FILE, "utf8"));
+function readStore(): Store {
+  if (!fs.existsSync(DATA_FILE)) return Object.fromEntries(TABLES.map((t) => [t, []])) as unknown as Store;
+  const s = JSON.parse(fs.readFileSync(DATA_FILE, "utf8"));
+  for (const t of TABLES) s[t] ??= [];
+  return s;
 }
-export function writeStore(s: Store) {
-  fs.mkdirSync(DATA_DIR, { recursive: true });
-  const tmp = DB_FILE + "." + process.pid + ".tmp";
-  fs.writeFileSync(tmp, JSON.stringify(s, null, 1));
-  fs.renameSync(tmp, DB_FILE);
+function writeStore(s: Store) {
+  fs.mkdirSync(STORAGE_DIR, { recursive: true });
+  const tmp = DATA_FILE + "." + process.pid + ".tmp";
+  fs.writeFileSync(tmp, JSON.stringify(s));
+  fs.renameSync(tmp, DATA_FILE);
 }
-const matches = (row: Record<string, unknown>, where: Record<string, unknown>) =>
-  Object.entries(where).every(([k, v]) => row[k] === v);
+const matches = (row: Record<string, unknown>, where: Record<string, unknown>) => Object.entries(where).every(([k, v]) => (row[k] ?? null) === v);
 
-const demoDb: Db = {
+const fileDb: Db = {
   async list(t, opts = {}) {
-    let rows = (readStore()[t] ?? []) as Row<typeof t>[];
+    let rows = readStore()[t] as Row<typeof t>[];
     if (opts.where) rows = rows.filter((r) => matches(r as never, opts.where as never));
     if (opts.order) {
       const [k, dir] = opts.order;
@@ -99,14 +137,14 @@ const demoDb: Db = {
       });
     }
     if (opts.limit) rows = rows.slice(0, opts.limit);
-    return rows;
+    return structuredClone(rows);
   },
   async get(t, where) {
-    return (await demoDb.list(t, { where, limit: 1 }))[0] ?? null;
+    return (await fileDb.list(t, { where, limit: 1 }))[0] ?? null;
   },
   async insert(t, row) {
     const s = readStore() as unknown as Record<string, unknown[]>;
-    s[t] = [...(s[t] ?? []), row];
+    s[t].push(row);
     writeStore(s as unknown as Store);
     return row;
   },
@@ -122,7 +160,74 @@ const demoDb: Db = {
   },
 };
 
-export const db: Db = DEMO_MODE ? demoDb : supabaseDb;
+const raw: Db = DB_MODE === "mysql" ? mysqlDb : fileDb;
+
+/* ---------------- First start: tables, rates, first admin ---------------- */
 
 export const uid = () => crypto.randomUUID();
 export const nowIso = () => new Date().toISOString();
+
+async function bootstrap() {
+  if (DB_MODE === "mysql") for (const sql of SCHEMA) await pool().query(sql);
+
+  // Rate tables: fill any that are empty, and add any new setting keys from a later version.
+  const fill = async <T extends TableName>(t: T, rows: Row<T>[]) => {
+    if ((await raw.list(t, { limit: 1 })).length === 0) for (const r of rows) await raw.insert(t, r);
+  };
+  const demo = SEED_DEMO_DATA && (await raw.list("shipments", { limit: 1 })).length === 0 && !(await raw.get("profiles", { id: "user-ada" }));
+  if (demo) {
+    const d = seedData();
+    for (const t of TABLES) if (!["rate_settings", "freight_lanes", "towing_zones", "delivery_zones", "reference_values"].includes(t)) for (const r of d[t]) await raw.insert(t, r as never);
+  }
+  const existing = new Set((await raw.list("rate_settings")).map((s) => s.key));
+  for (const s of seedSettings()) if (!existing.has(s.key)) await raw.insert("rate_settings", s);
+  await fill("freight_lanes", seedFreight());
+  await fill("towing_zones", seedTowing());
+  await fill("delivery_zones", seedDelivery());
+  await fill("reference_values", seedRefs());
+
+  // First staff account from ADMIN_EMAIL / ADMIN_PASSWORD.
+  if (ADMIN_EMAIL && ADMIN_PASSWORD) {
+    const cred = await raw.get("credentials", { email: ADMIN_EMAIL });
+    if (!cred) {
+      const id = uid();
+      await raw.insert("credentials", { id, email: ADMIN_EMAIL, hash: hashPassword(ADMIN_PASSWORD), created_at: nowIso() });
+      await raw.insert("profiles", { id, email: ADMIN_EMAIL, full_name: "Clear Now Now staff", phone: "", role: "admin", created_at: nowIso() });
+    } else {
+      const p = await raw.get("profiles", { id: cred.id });
+      if (p && p.role !== "admin") await raw.update("profiles", { id: cred.id }, { role: "admin" });
+    }
+  }
+}
+
+export function ensureReady() {
+  if (!g.__cnnReady) {
+    g.__cnnReady = bootstrap().catch((e) => {
+      g.__cnnReady = null;
+      throw e;
+    });
+  }
+  return g.__cnnReady;
+}
+
+export const db: Db = {
+  list: async (t, o) => (await ensureReady(), raw.list(t, o)),
+  get: async (t, w) => (await ensureReady(), raw.get(t, w)),
+  insert: async (t, r) => (await ensureReady(), raw.insert(t, r)),
+  update: async (t, w, p) => (await ensureReady(), raw.update(t, w, p)),
+  remove: async (t, w) => (await ensureReady(), raw.remove(t, w)),
+};
+
+/** For the system page: can we reach the database? */
+export async function dbHealth(): Promise<{ ok: boolean; detail: string }> {
+  try {
+    await ensureReady();
+    if (DB_MODE === "mysql") {
+      const [rows] = await pool().query("SELECT VERSION() AS v");
+      return { ok: true, detail: `MySQL ${(rows as { v: string }[])[0].v}, database "${MYSQL.database}"` };
+    }
+    return { ok: true, detail: `Local file ${DATA_FILE}` };
+  } catch (e) {
+    return { ok: false, detail: (e as Error).message };
+  }
+}

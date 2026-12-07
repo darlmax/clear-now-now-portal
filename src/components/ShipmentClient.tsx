@@ -1,5 +1,4 @@
 "use client";
-import { createBrowserClient } from "@supabase/ssr";
 import { useRouter } from "next/navigation";
 import { useActionState, useEffect, useRef } from "react";
 import { sendMessageAction, uploadDocAction } from "@/app/actions/shipment";
@@ -55,25 +54,14 @@ export function MessageForm({ shipmentId, stage }: { shipmentId: string; stage: 
   );
 }
 
-/** Refreshes the page when the file changes: Supabase Realtime when configured, else a gentle poll. */
-export function LiveRefresh({ shipmentId, supabase }: { shipmentId: string; supabase: { url: string; key: string } | null }) {
+/** Refreshes the page every 20 seconds while it is open, so new stages, messages and payments show up. */
+export function LiveRefresh() {
   const router = useRouter();
   useEffect(() => {
-    if (!supabase) {
-      const t = setInterval(() => router.refresh(), 30_000);
-      return () => clearInterval(t);
-    }
-    const sb = createBrowserClient(supabase.url, supabase.key);
-    const ch = sb
-      .channel(`shipment-${shipmentId}`)
-      .on("postgres_changes", { event: "*", schema: "public", table: "shipments", filter: `id=eq.${shipmentId}` }, () => router.refresh())
-      .on("postgres_changes", { event: "*", schema: "public", table: "stage_events", filter: `shipment_id=eq.${shipmentId}` }, () => router.refresh())
-      .on("postgres_changes", { event: "*", schema: "public", table: "messages", filter: `shipment_id=eq.${shipmentId}` }, () => router.refresh())
-      .on("postgres_changes", { event: "*", schema: "public", table: "payments", filter: `shipment_id=eq.${shipmentId}` }, () => router.refresh())
-      .subscribe();
-    return () => {
-      sb.removeChannel(ch);
-    };
-  }, [shipmentId, supabase, router]);
+    const t = setInterval(() => {
+      if (document.visibilityState === "visible") router.refresh();
+    }, 20_000);
+    return () => clearInterval(t);
+  }, [router]);
   return null;
 }
