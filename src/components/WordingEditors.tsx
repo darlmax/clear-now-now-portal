@@ -355,6 +355,10 @@ const PAGE_LABELS: Record<keyof PagesText, string> = {
   privacy: "Privacy Policy",
   signup_intro: "Create account page: intro",
   cargo_intro: "Container cargo page: intro",
+  app_intro: "Get the app page: intro",
+  app_android: "Get the app page: Android steps",
+  app_iphone: "Get the app page: iPhone steps",
+  app_note: "Get the app page: note at the bottom",
 };
 
 export function PagesEditor({ value, defaults, readOnly }: { value: PagesText; defaults: PagesText; readOnly: boolean }) {

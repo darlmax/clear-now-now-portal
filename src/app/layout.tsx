@@ -97,6 +97,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
               <Link href="/about" className="hover:text-navy">About us</Link>
               <Link href="/cargo" className="hover:text-navy">Container cargo</Link>
               <Link href="/quote/find" className="hover:text-navy">Find a saved quote</Link>
+              <Link href="/app" className="hover:text-navy">Get the app</Link>
             </nav>
             <nav className="flex flex-col gap-1.5" aria-label="Legal">
               <Link href="/terms" className="hover:text-navy">Terms of Service</Link>

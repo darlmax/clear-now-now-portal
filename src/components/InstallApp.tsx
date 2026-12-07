@@ -19,21 +19,27 @@ export function InstallApp() {
     if ("serviceWorker" in navigator) navigator.serviceWorker.register(`${BASE_PATH}/sw.js`, { scope: `${BASE_PATH}/` }).catch(() => {});
     const standalone = window.matchMedia("(display-mode: standalone)").matches || (navigator as Navigator & { standalone?: boolean }).standalone;
     const dismissed = Number(localStorage.getItem(KEY) || 0) > Date.now() - 30 * 86_400_000;
-    if (standalone || dismissed) return;
+    const banner = !standalone && !dismissed && !window.location.pathname.endsWith("/app");
     const ua = navigator.userAgent;
     const iPhone = /iphone|ipad|ipod/i.test(ua) && /safari/i.test(ua) && !/crios|fxios|edgios/i.test(ua);
     const onPrompt = (e: Event) => {
       e.preventDefault();
-      setEvt(e as PromptEvent);
-      setShow(true);
+      // Kept for the "Get the app" page's own Install button.
+      (window as unknown as { __cnnInstall?: Event }).__cnnInstall = e;
+      window.dispatchEvent(new Event("cnn-install-ready"));
+      if (banner) {
+        setEvt(e as PromptEvent);
+        setShow(true);
+      }
     };
     window.addEventListener("beforeinstallprompt", onPrompt);
-    const t = iPhone
-      ? setTimeout(() => {
-          setIos(true);
-          setShow(true);
-        }, 1500)
-      : undefined;
+    const t =
+      banner && iPhone
+        ? setTimeout(() => {
+            setIos(true);
+            setShow(true);
+          }, 1500)
+        : undefined;
     const done = () => setShow(false);
     window.addEventListener("appinstalled", done);
     return () => {
@@ -54,7 +60,14 @@ export function InstallApp() {
       <img src={`${BASE_PATH}/icon-192.png`} alt="" className="size-11 rounded-xl" />
       <div className="min-w-0 flex-1 text-sm">
         <p className="font-extrabold">Get the Clear Now Now app</p>
-        {ios ? <p className="text-xs text-white/75">Tap Share, then &ldquo;Add to Home Screen&rdquo;.</p> : <p className="text-xs text-white/75">Track your car from your home screen.</p>}
+        {ios ? (
+          <p className="text-xs text-white/75">
+            Tap Share, then &ldquo;Add to Home Screen&rdquo;.{" "}
+            <a href={`${BASE_PATH}/app`} className="font-bold text-green-2 underline">
+              Show me
+            </a>
+          </p>
+        ) : <p className="text-xs text-white/75">Track your car from your home screen.</p>}
       </div>
       {!ios && evt && (
         <button

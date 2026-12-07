@@ -50,6 +50,10 @@ export type PagesText = {
   privacy: string;
   signup_intro: string;
   cargo_intro: string;
+  app_intro: string;
+  app_android: string;
+  app_iphone: string;
+  app_note: string;
 };
 
 export type MessageTemplate = { subject: string; text: string };
@@ -176,6 +180,14 @@ ID and tax documents are deleted {retention_days} days after your file closes. F
 ## Your rights
 You can ask to see, correct or delete your data, or object to how we use it, by writing to {email}. You can also complain to the Nigeria Data Protection Commission.`,
   signup_intro: "Manage your shipments from anywhere in the world: quotes, documents, payments and every stage in one place.",
+  app_intro: "Track your car, pay bills and message our team from your home screen. The app is free, takes a few seconds to add, and updates itself.",
+  app_android: `- Open this page in Chrome.
+- Tap Install app below, or tap the menu (three dots) and choose Install app.
+- Tap Install. The Clear Now Now icon appears on your home screen.`,
+  app_iphone: `- Open this page in Safari.
+- Tap the Share button (the square with an arrow pointing up) at the bottom of the screen.
+- Scroll down and tap Add to Home Screen, then tap Add. The Clear Now Now icon appears on your home screen.`,
+  app_note: "Google Play and App Store versions are coming. The app you add today keeps working and always has our latest features.",
   cargo_intro:
     "General cargo is priced by hand, not by our car calculator. Duty depends on the exact goods (the HS code), and some goods need permits before they arrive. Tell us what you are bringing in and our licensed agent will reply with a written quote.",
 };
