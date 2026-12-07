@@ -4,7 +4,9 @@ import { Logo } from "@/components/Logo";
 import { PrintButton } from "@/components/PrintButton";
 import { requireUser } from "@/lib/auth";
 import { shipmentLedger } from "@/lib/finance";
+import { foreignOf, money, rateText } from "@/lib/currency";
 import { date, ngn } from "@/lib/format";
+import { baselineLinesPure } from "@/lib/lines";
 import { getShipmentFor, loadShipmentBundle } from "@/lib/portal";
 import { isStaff } from "@/lib/roles";
 import { getConfig } from "@/lib/settings";
@@ -20,6 +22,12 @@ export default async function StatementPage({ params }: { params: Promise<{ id: 
   const staff = isStaff(user.role);
   const [b, company, policies] = await Promise.all([loadShipmentBundle(s, { forClient: true }), getConfig("company"), getConfig("policies")]);
   const L = shipmentLedger(s, b.quote, b.payments, b.actuals, b.refunds);
+  const base = baselineLinesPure(s, b.quote?.lines);
+  const abroad = (key: string) => {
+    const l = base.find((x) => x.key === key);
+    const f = l && foreignOf(l, s.firm_status === "accepted" ? undefined : b.quote?.fx_rate);
+    return f ? <span className="block text-[11px] text-ink-2">{money(f.amt, f.cur)} at {rateText(f.rate, f.cur)}</span> : null;
+  };
   const paid = b.payments.filter((p) => p.status === "paid");
   return (
     <div className="mx-auto max-w-3xl px-4 py-8">
@@ -61,7 +69,10 @@ export default async function StatementPage({ params }: { params: Promise<{ id: 
                   {r.label}
                   {r.payee === "company" && <span className="ml-1 text-xs text-ink-2">(our fee)</span>}
                 </td>
-                <td className="py-1.5 text-right">{ngn(r.quoted)}</td>
+                <td className="py-1.5 text-right">
+                  {ngn(r.quoted)}
+                  {abroad(r.key)}
+                </td>
                 <td className="py-1.5 text-right">{r.actual == null ? "–" : ngn(r.actual)}</td>
                 <td className={`py-1.5 text-right ${(r.variance ?? 0) < 0 ? "text-green" : (r.variance ?? 0) > 0 ? "text-danger" : ""}`}>{r.variance == null ? "–" : r.variance === 0 ? "0" : `${r.variance > 0 ? "+" : ""}${ngn(r.variance)}`}</td>
               </tr>

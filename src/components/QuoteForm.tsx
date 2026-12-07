@@ -374,6 +374,7 @@ export function QuoteForm({ zones, years, initialService, extras }: { zones: Del
               high={result.high_ngn}
               fx={result.fx_rate}
               fxSnap={result.fx}
+              fxDate={new Date().toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })}
               expires={expires}
               service={f.service}
               indicative={result.indicative}

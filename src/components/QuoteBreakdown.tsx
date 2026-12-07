@@ -1,4 +1,5 @@
-import { ngn, ngnShort, usd } from "@/lib/format";
+import { foreignOf, foreignTotals, money, rateText } from "@/lib/currency";
+import { ngn, ngnShort } from "@/lib/format";
 import { paymentSchedule } from "@/lib/quote";
 import { payStagesFor, type PayStageInfo } from "@/lib/stages";
 import type { FxSnapshot, PayStage, QuoteLine, Service } from "@/lib/types";
@@ -35,6 +36,7 @@ export function QuoteBreakdown({
   version,
   disclaimers = DISCLAIMERS,
   payNames,
+  fxDate,
 }: {
   lines: QuoteLine[];
   total: number;
@@ -51,8 +53,11 @@ export function QuoteBreakdown({
   disclaimers?: string[];
   /** Payment names as edited in Staff > Wording (client components can't read the saved wording themselves). */
   payNames?: Record<PayStage, PayStageInfo>;
+  /** When the exchange rate on this quote was taken, e.g. "8 Dec 2026". */
+  fxDate?: string;
 }) {
-  const usTotal = lines.reduce((a, l) => a + (l.usd ?? 0), 0);
+  const usdRate = fxSnap?.customer || fx || undefined;
+  const abroad = foreignTotals(lines, usdRate);
   const schedule = service ? paymentSchedule(lines, service) : [];
   const names = payNames ?? (service ? payStagesFor(service) : null);
   return (
@@ -96,14 +101,29 @@ export function QuoteBreakdown({
             </>
           )}
         </p>
+        {abroad.length > 0 && (
+          <div className="mt-4 grid gap-2 sm:grid-cols-2">
+            {abroad.map((f) => (
+              <div key={f.cur} className="rounded-xl bg-white/10 px-3 py-2">
+                <p className="text-[11px] font-bold tracking-wider text-white/60 uppercase">Charges priced in {f.cur === "USD" ? "US dollars" : f.cur}</p>
+                <p className="text-xl font-extrabold">
+                  {money(f.amt, f.cur)} <span className="text-sm font-semibold text-white/70">= {ngn(f.ngn)}</span>
+                </p>
+                <p className="text-xs text-white/70">
+                  At our rate of {rateText(f.rate, f.cur)}
+                  {fxDate ? ` on ${fxDate}` : ""}
+                </p>
+              </div>
+            ))}
+          </div>
+        )}
         <p className="mt-3 text-sm text-white/75">
-          {usTotal > 0 && <>US costs {usd(usTotal)} · </>}
           {fxSnap ? (
             <>
-              Customs rate ₦{fxSnap.customs.toLocaleString("en-NG")} · our US$ rate ₦{fxSnap.customer.toLocaleString("en-NG")}
+              Customs rate for duty {rateText(fxSnap.customs)} · our rate {rateText(fxSnap.customer)}
             </>
           ) : (
-            <>₦{fx.toLocaleString("en-NG")} per US$</>
+            <>{rateText(fx)}</>
           )}{" "}
           · held until {expires}
         </p>
@@ -120,7 +140,14 @@ export function QuoteBreakdown({
                   <b>{names[x.pay].title}</b>
                   <span className="block text-xs text-ink-2">{names[x.pay].covers}</span>
                 </span>
-                <span className="font-bold whitespace-nowrap">{ngn(x.amount)}</span>
+                <span className="text-right whitespace-nowrap">
+                  <b>{ngn(x.amount)}</b>
+                  {foreignTotals(lines.filter((l) => l.pay === x.pay), usdRate).map((f) => (
+                    <span key={f.cur} className="block text-xs text-ink-2">
+                      includes {money(f.amt, f.cur)}
+                    </span>
+                  ))}
+                </span>
               </li>
             ))}
           </ol>
@@ -140,7 +167,14 @@ export function QuoteBreakdown({
             <section key={g.key} className="card overflow-hidden">
               <header className="flex items-center justify-between bg-mist px-4 py-2.5">
                 <h3 className="text-sm font-extrabold">{g.label}</h3>
-                <span className="text-sm font-extrabold">{ngn(ls.reduce((a, l) => a + l.ngn, 0))}</span>
+                <span className="text-right text-sm font-extrabold">
+                  {foreignTotals(ls, usdRate).map((f) => (
+                    <span key={f.cur} className="mr-2 text-xs font-bold text-ink-2">
+                      incl. {money(f.amt, f.cur)}
+                    </span>
+                  ))}
+                  {ngn(ls.reduce((a, l) => a + l.ngn, 0))}
+                </span>
               </header>
               <ul className="divide-y divide-line">
                 {ls.map((l) => (
@@ -154,8 +188,18 @@ export function QuoteBreakdown({
                       </p>
                     </div>
                     <div className="text-right">
-                      <p className="font-bold">{ngn(l.ngn)}</p>
-                      {l.usd != null && <p className="text-xs text-ink-2">{usd(l.usd)}</p>}
+                      {(() => {
+                        const f = foreignOf(l, usdRate);
+                        return f ? (
+                          <>
+                            <p className="font-extrabold">{money(f.amt, f.cur)}</p>
+                            <p className="text-xs font-bold">= {ngn(l.ngn)}</p>
+                            <p className="text-[11px] text-ink-2">at {rateText(f.rate, f.cur)}</p>
+                          </>
+                        ) : (
+                          <p className="font-bold">{ngn(l.ngn)}</p>
+                        );
+                      })()}
                     </div>
                   </li>
                 ))}

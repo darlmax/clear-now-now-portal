@@ -1,3 +1,4 @@
+import { foreignOf, foreignTotals, money, rateText } from "@/lib/currency";
 import Link from "next/link";
 import { clientExtraDecisionAction } from "@/app/actions/finance";
 import { firmQuoteDecisionAction, payAction } from "@/app/actions/shipment";
@@ -148,7 +149,14 @@ export function PaymentSchedule({ s, b }: { s: Shipment; b: ShipmentBundle }) {
               <div className="min-w-0 flex-1">
                 <div className="flex flex-wrap items-baseline justify-between gap-x-3">
                   <p className="font-bold">{names[x.pay].short}</p>
-                  <p className="font-extrabold">{ngn(bill?.amount_ngn ?? x.amount)}</p>
+                  <p className="text-right font-extrabold">
+                    {ngn(bill?.amount_ngn ?? x.amount)}
+                    {foreignTotals(lines.filter((l) => l.pay === x.pay), s.firm_status === "accepted" ? undefined : b.quote?.fx_rate).map((f) => (
+                      <span key={f.cur} className="block text-xs font-semibold text-ink-2">
+                        includes {money(f.amt, f.cur)} at {rateText(f.rate, f.cur)}
+                      </span>
+                    ))}
+                  </p>
                 </div>
                 <p className="text-xs text-ink-2">{names[x.pay].covers}</p>
                 <p className="mt-0.5 text-xs font-bold text-ink-2">
@@ -343,6 +351,12 @@ export function QuoteVsActual({ s, b, staff }: { s: Shipment; b: ShipmentBundle;
   const firm = s.firm_status === "accepted" && s.firm_lines;
   const varCls = (v: number | null) => (v === null ? "text-ink-2" : v > 0 ? "text-danger" : v < 0 ? "text-green" : "");
   const sign = (v: number | null) => (v === null ? "–" : `${v > 0 ? "+" : v < 0 ? "−" : ""}${ngn(Math.abs(v))}`);
+  const base = baselineLinesPure(s, b.quote.lines);
+  const abroad = (key: string) => {
+    const l = base.find((x) => x.key === key);
+    const f = l && foreignOf(l, s.firm_status === "accepted" ? undefined : b.quote?.fx_rate);
+    return f ? <span className="block text-[11px] font-semibold text-ink-2">{money(f.amt, f.cur)}</span> : null;
+  };
   return (
     <section className="card p-5">
       <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
@@ -361,7 +375,10 @@ export function QuoteVsActual({ s, b, staff }: { s: Shipment; b: ShipmentBundle;
             <dl className="mt-2 grid grid-cols-3 gap-2 text-xs">
               <div>
                 <dt className="text-ink-2">{firm ? "Firm quote" : "Quoted"}</dt>
-                <dd className="text-sm font-bold">{ngn(r.quoted)}</dd>
+                <dd className="text-sm font-bold">
+                  {ngn(r.quoted)}
+                  {abroad(r.key)}
+                </dd>
               </div>
               <div>
                 <dt className="text-ink-2">Actual</dt>
@@ -398,7 +415,10 @@ export function QuoteVsActual({ s, b, staff }: { s: Shipment; b: ShipmentBundle;
                   {r.label}
                   {r.payee === "company" && <span className="ml-1.5 rounded bg-navy px-1 text-[10px] font-extrabold text-white">OUR FEE</span>}
                 </td>
-                <td className="py-2 text-right">{ngn(r.quoted)}</td>
+                <td className="py-2 text-right">
+                  {ngn(r.quoted)}
+                  {abroad(r.key)}
+                </td>
                 <td className="py-2 text-right font-bold">{r.actual !== null ? ngn(r.actual) : r.pending !== null && staff ? <span className="text-amber-700">{ngn(r.pending)} (awaiting approval)</span> : <span className="text-ink-2">Pending</span>}</td>
                 <td className={`py-2 text-right font-bold ${varCls(r.variance)}`}>{sign(r.variance)}</td>
                 <td className="py-2 text-right">

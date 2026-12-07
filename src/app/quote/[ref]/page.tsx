@@ -58,6 +58,7 @@ export default async function SavedQuote({ params, searchParams }: { params: Pro
           high={q.high_ngn}
           fx={q.fx_rate}
           fxSnap={q.fx_snapshot}
+          fxDate={date(q.created_at)}
           expires={date(q.expires_at)}
           service={i.service}
           indicative={q.indicative}
