@@ -413,6 +413,7 @@ const PAGE_LABELS: Record<keyof PagesText, string> = {
   privacy: "Privacy Policy",
   signup_intro: "Create account page: intro",
   cargo_intro: "Container cargo page: intro",
+  nav_shipments: "Top menu: link to the client's shipments",
   app_intro: "Get the app page: intro",
   app_android: "Get the app page: Android steps",
   app_iphone: "Get the app page: iPhone steps",

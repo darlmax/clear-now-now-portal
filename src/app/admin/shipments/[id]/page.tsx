@@ -57,7 +57,7 @@ export default async function AdminShipment({ params }: { params: Promise<{ id: 
   return (
     <div className="mx-auto max-w-6xl px-4 py-6">
       <LiveRefresh />
-      <Link href="/admin" className="text-sm font-bold text-sea">
+      <Link href="/admin/files" className="text-sm font-bold text-sea">
         ← All files
       </Link>
       <div className="mt-3">

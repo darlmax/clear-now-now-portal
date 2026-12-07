@@ -90,3 +90,8 @@ body {
   .cnn-sail { transform: translateX(430px); }
   .cnn-reveal { opacity: 1; transform: none; transition: none; }
 }
+
+/* Staff dashboard: chart columns grow in once */
+@keyframes cnn-grow { from { transform: scaleY(0); } to { transform: scaleY(1); } }
+.cnn-grow { transform-origin: bottom; animation: cnn-grow .7s cubic-bezier(.2, .7, .3, 1) both; }
+@media (prefers-reduced-motion: reduce) { .cnn-grow { animation: none; } }

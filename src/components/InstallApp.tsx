@@ -67,7 +67,7 @@ export function InstallApp() {
               Show me
             </a>
           </p>
-        ) : <p className="text-xs text-white/75">Track your car from your home screen.</p>}
+        ) : <p className="text-xs text-white/75">Track your shipments from your home screen.</p>}
       </div>
       {!ios && evt && (
         <button

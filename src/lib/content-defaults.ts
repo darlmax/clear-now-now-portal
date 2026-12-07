@@ -65,6 +65,8 @@ export type PagesText = {
   privacy: string;
   signup_intro: string;
   cargo_intro: string;
+  /** Menu link to the client's own files. */
+  nav_shipments: string;
   app_intro: string;
   app_android: string;
   app_iphone: string;
@@ -107,7 +109,7 @@ export const HOMEPAGE_DEFAULT: HomepageText = {
     { title: "Delivered to you", text: "Driven or trucked to your door, with a signed handover." },
   ],
   card_caption: "Example of what you see in your portal",
-  gallery_kicker: "Port · Vessel · Your car",
+  gallery_kicker: "Port · Vessel · Your cargo",
   gallery_heading: "We handle the hard part at the port",
   gallery_text: "Our team and licensed agent work the terminal for you: duty, examination, release and gate-out, with a photo or paper for every step.",
   tiles_heading: "What would you like us to handle?",
@@ -133,12 +135,12 @@ export const HOMEPAGE_DEFAULT: HomepageText = {
     { title: "Price in a minute", text: "An itemised estimate for the whole journey before you book, showing what goes to Customs, suppliers and us. No account needed." },
     { title: "Proof at every stage", text: "A stage turns green only when its receipt, photo or document is in your portal." },
     { title: "Pay in four stages", text: "Each bill is tied to a real amount and comes with its official receipt. Duty is paid to Customs through the bank." },
-    { title: "Papers ready before arrival", text: "Form M is registered before your car ships and the PAAR is worked on while it is at sea, so clearing can start when it lands." },
+    { title: "Papers ready before arrival", text: "Form M is registered before your shipment sails and the PAAR is worked on while it is at sea, so clearing can start when it lands." },
   ],
   targets_note: "Timelines are targets, not guarantees: Customs, the shipping line and the terminal set their own pace. If anything is delayed, your portal shows why, who is responsible and the new date.",
   trust_heading: "Who you are dealing with",
   reviews_heading: "What our clients say",
-  cta_heading: "What will your car cost, door to door?",
+  cta_heading: "What will your shipment cost, door to door?",
   cta_text: "Left-hand drive and within the age limit. Enter the VIN or the make and model to see your itemised price.",
   images: { hero: "", port: "", vessel: "", car: "" },
 };
@@ -206,7 +208,7 @@ We do not collect your BVN. Your bank asks for it directly when the Form M is op
 
 ## Who sees it
 - Only staff who need it. ID and tax documents can be opened only by staff whose role allows it, and every opening is logged.
-- Nigeria Customs, your bank, the licensed agent, the shipping line and our US partners, only as needed to move your car.
+- Nigeria Customs, your bank, the licensed agent, the shipping line and our US partners, only as needed to move your shipment.
 - SMS, WhatsApp and email providers, to deliver messages. WhatsApp updates are sent only if you opt in.
 
 ## How we protect it
@@ -218,7 +220,8 @@ ID and tax documents are deleted {retention_days} days after your file closes. F
 ## Your rights
 You can ask to see, correct or delete your data, or object to how we use it, by writing to {email}. You can also complain to the Nigeria Data Protection Commission.`,
   signup_intro: "Manage your shipments from anywhere in the world: quotes, documents, payments and every stage in one place.",
-  app_intro: "Track your car, pay bills and message our team from your home screen. The app is free, takes a few seconds to add, and updates itself.",
+  nav_shipments: "My shipments",
+  app_intro: "Track your shipments, pay bills and message our team from your home screen. The app is free, takes a few seconds to add, and updates itself.",
   app_android: `- Open this page in Chrome.
 - Tap Install app below, or tap the menu (three dots) and choose Install app.
 - Tap Install. The Clear Now Now icon appears on your home screen.`,
@@ -252,8 +255,8 @@ export const MESSAGES_DEFAULT: MessagesText = {
     extra_due: { subject: "Payment due", text: "{ref}: {label}, {amount}. Reason: {reason}. The official document is in your portal." },
     extra_review: { subject: "Please review an extra charge", text: "{ref}: we need your approval for an extra charge of {amount} ({label}). Reason: {reason}. Please review it in your portal." },
     refund_sent: { subject: "Refund sent", text: "{ref}: we have refunded {amount} ({reason}). Bank reference {reference}." },
-    port_warning: { subject: "Port charges warning", text: "{ref}: {detail}. Please settle anything outstanding so we can release your car before more charges build up." },
-    docs_needed: { subject: "Documents still needed", text: "{ref}: we still need {docs}. Upload them in the portal so we can keep your car moving." },
+    port_warning: { subject: "Port charges warning", text: "{ref}: {detail}. Please settle anything outstanding so we can release your shipment before more charges build up." },
+    docs_needed: { subject: "Documents still needed", text: "{ref}: we still need {docs}. Upload them in the portal so we can keep your shipment moving." },
   },
 };
 

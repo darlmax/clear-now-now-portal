@@ -3,11 +3,13 @@ import { Archivo, Plus_Jakarta_Sans } from "next/font/google";
 import Link from "next/link";
 import { InstallApp } from "@/components/InstallApp";
 import { Logo } from "@/components/Logo";
+import { SiteChrome } from "@/components/SiteChrome";
 import { BASE_PATH } from "@/lib/links";
 import { getUser } from "@/lib/auth";
 import { DEMO_MODE, IS_PRODUCTION, PAYSTACK_SECRET_KEY, PAYSTACK_TEST } from "@/lib/config";
 import { isStaff } from "@/lib/roles";
 import { getConfig, supportContact, TBC } from "@/lib/settings";
+import { pagesText } from "@/lib/wording";
 import { logoutAction } from "./actions/auth";
 import "./globals.css";
 
@@ -15,8 +17,8 @@ const jakarta = Plus_Jakarta_Sans({ variable: "--font-jakarta", subsets: ["latin
 const archivo = Archivo({ variable: "--font-archivo", subsets: ["latin"], style: ["italic"], weight: ["500", "800"] });
 
 export const metadata: Metadata = {
-  title: { default: "Clear Now Now · Ship, clear and deliver your car to Nigeria", template: "%s · Clear Now Now" },
-  description: "Ship your car from the US, clear it through Nigeria Customs and get it delivered to your door. Instant quote, every stage tracked.",
+  title: { default: "Clear Now Now · Ship, clear and deliver your cars and cargo to Nigeria", template: "%s · Clear Now Now" },
+  description: "Ship your car or cargo from the US, clear it through Nigeria Customs and get it delivered to your door. Instant quote, every stage tracked.",
   applicationName: "Clear Now Now",
   appleWebApp: { capable: true, title: "Clear Now Now", statusBarStyle: "black" },
   icons: { apple: `${BASE_PATH}/apple-touch-icon.png` },
@@ -25,7 +27,7 @@ export const metadata: Metadata = {
 export const viewport: Viewport = { themeColor: "#0A1F3D", width: "device-width", initialScale: 1 };
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
-  const [user, company, sc] = await Promise.all([getUser(), getConfig("company"), supportContact()]);
+  const [user, company, sc, pt] = await Promise.all([getUser(), getConfig("company"), supportContact(), pagesText()]);
   return (
     <html lang="en" className={`${jakarta.variable} ${archivo.variable} h-full antialiased`}>
       <body className="flex min-h-full flex-col font-sans">
@@ -41,6 +43,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
                 : "Test site: payments are simulated until Paystack is connected."}
           </div>
         )}
+        <SiteChrome>
         <header className="sticky top-0 z-30 border-b border-white/10 bg-navy text-white print:hidden">
           <div className="mx-auto flex max-w-6xl items-center gap-4 px-4 py-3">
             <Link href="/" aria-label="Clear Now Now home">
@@ -58,7 +61,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
                     </Link>
                   )}
                   <Link href="/dashboard" className="rounded-lg px-3 py-2 hover:bg-white/10">
-                    My cars
+                    {pt.nav_shipments}
                   </Link>
                   <Link href="/account" className="hidden rounded-lg px-3 py-2 hover:bg-white/10 sm:block">
                     Account
@@ -83,7 +86,9 @@ export default async function RootLayout({ children }: { children: React.ReactNo
             </nav>
           </div>
         </header>
+        </SiteChrome>
         <main className="flex-1">{children}</main>
+        <SiteChrome>
         <footer className="border-t border-line bg-mist print:hidden">
           <div className="mx-auto grid max-w-6xl gap-6 px-4 py-8 text-sm text-ink-2 md:grid-cols-[1.3fr_1fr_1fr]">
             <div className="flex flex-col gap-2">
@@ -115,7 +120,10 @@ export default async function RootLayout({ children }: { children: React.ReactNo
             </nav>
           </div>
         </footer>
-        <InstallApp />
+        </SiteChrome>
+        <SiteChrome>
+          <InstallApp />
+        </SiteChrome>
       </body>
     </html>
   );
