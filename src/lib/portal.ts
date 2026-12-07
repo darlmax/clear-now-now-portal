@@ -1,17 +1,28 @@
 import "server-only";
 import { db, nowIso, uid } from "./db";
+import { fxBook } from "./fx";
 import type { RateBook } from "./quote";
-import type { Profile, Quote, QuoteInput, QuoteLine, QuoteResult, Shipment } from "./types";
+import { isStaff } from "./roles";
+import type { Profile, Quote, QuoteInput, QuoteResult, Shipment } from "./types";
 
 export async function getRateBook(): Promise<RateBook> {
-  const [settings, freight, towing, delivery, refs] = await Promise.all([
+  const [settings, freight, towing, delivery, refs, fx] = await Promise.all([
     db.list("rate_settings", { order: ["sort", "asc"] }),
     db.list("freight_lanes"),
     db.list("towing_zones", { order: ["zip_from", "asc"] }),
     db.list("delivery_zones", { order: ["sort", "asc"] }),
     db.list("reference_values"),
+    fxBook(),
   ]);
-  return { settings: Object.fromEntries(settings.map((s) => [s.key, Number(s.value)])), freight, towing, delivery, refs };
+  return {
+    settings: Object.fromEntries(settings.map((s) => [s.key, Number(s.value)])),
+    unverified: settings.filter((s) => s.verify && !s.verified_at).map((s) => s.key),
+    fx,
+    freight,
+    towing,
+    delivery,
+    refs,
+  };
 }
 
 const ALPHA = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
@@ -32,7 +43,12 @@ export async function saveQuote(input: QuoteInput, result: Extract<QuoteResult, 
     low_ngn: result.low_ngn,
     high_ngn: result.high_ngn,
     fx_rate: result.fx_rate,
+    fx_snapshot: result.fx,
     us_port: result.us_port,
+    indicative: result.indicative,
+    warnings: result.warnings,
+    review: result.review,
+    rate_version: result.rate_version,
     created_at: created.toISOString(),
     expires_at: new Date(created.getTime() + result.valid_days * 86_400_000).toISOString(),
   };
@@ -50,12 +66,16 @@ export async function nextShipmentRef() {
 export async function getShipmentFor(user: Profile, id: string): Promise<Shipment | null> {
   const s = await db.get("shipments", { id });
   if (!s) return null;
-  if (user.role !== "admin" && s.user_id !== user.id) return null;
+  if (!isStaff(user.role) && s.user_id !== user.id) return null;
   return s;
 }
 
-export async function loadShipmentBundle(s: Shipment) {
-  const [quote, events, messages, payments, actuals, documents, owner] = await Promise.all([
+/**
+ * Everything on a file. `forClient` strips what a client must never see: internal staff
+ * notes, bills still waiting for staff approval, unapproved costs and superseded records.
+ */
+export async function loadShipmentBundle(s: Shipment, opts: { forClient?: boolean } = {}) {
+  const [quote, events, messagesAll, paymentsAll, actualsAll, documents, owner, refunds, approvals, staffList] = await Promise.all([
     db.get("quotes", { id: s.quote_id }),
     db.list("stage_events", { where: { shipment_id: s.id }, order: ["created_at", "asc"] }),
     db.list("messages", { where: { shipment_id: s.id }, order: ["created_at", "asc"] }),
@@ -63,8 +83,14 @@ export async function loadShipmentBundle(s: Shipment) {
     db.list("cost_actuals", { where: { shipment_id: s.id } }),
     db.list("documents", { where: { shipment_id: s.id }, order: ["created_at", "asc"] }),
     db.get("profiles", { id: s.user_id }),
+    db.list("refunds", { where: { shipment_id: s.id }, order: ["created_at", "asc"] }),
+    opts.forClient ? Promise.resolve([]) : db.list("approvals", { where: { shipment_id: s.id }, order: ["created_at", "desc"] }),
+    opts.forClient ? Promise.resolve([]) : db.list("profiles").then((ps) => ps.filter((p) => isStaff(p.role))),
   ]);
-  return { quote, events, messages, payments, actuals, documents, owner };
+  const messages = opts.forClient ? messagesAll.filter((m) => !m.internal) : messagesAll;
+  const payments = opts.forClient ? paymentsAll.filter((p) => p.status !== "pending_approval" && p.status !== "void") : paymentsAll;
+  const actuals = opts.forClient ? actualsAll.filter((a) => a.status === "approved") : actualsAll;
+  return { quote, events, messages, payments, actuals, documents, owner, refunds, approvals, staff: staffList };
 }
 export type ShipmentBundle = Awaited<ReturnType<typeof loadShipmentBundle>>;
 
@@ -72,7 +98,4 @@ export async function touchShipment(id: string, patch: Partial<Shipment> = {}) {
   await db.update("shipments", { id }, { ...patch, updated_at: nowIso() });
 }
 
-/** The lines the client is held to: the accepted firm quote from stage 3, else the instant quote. */
-export function baselineLines(s: Shipment, quoteLines: QuoteLine[] | undefined) {
-  return s.firm_status === "accepted" && s.firm_lines ? s.firm_lines : quoteLines ?? [];
-}
+export { baselineLinesPure as baselineLines } from "./lines";

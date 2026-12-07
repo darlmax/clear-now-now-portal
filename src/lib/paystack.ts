@@ -27,5 +27,11 @@ export async function verifyPayment(reference: string) {
     cache: "no-store",
   });
   const json = await res.json();
-  return { ok: Boolean(json.status && json.data?.status === "success" && json.data?.currency === "NGN"), amountKobo: Number(json.data?.amount ?? 0) };
+  return {
+    ok: Boolean(json.status && json.data?.status === "success"),
+    status: String(json.data?.status ?? "unknown"),
+    reference: String(json.data?.reference ?? ""),
+    currency: String(json.data?.currency ?? ""),
+    amountKobo: Number(json.data?.amount ?? 0),
+  };
 }

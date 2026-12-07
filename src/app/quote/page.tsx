@@ -1,23 +1,50 @@
+import Link from "next/link";
 import { QuoteForm } from "@/components/QuoteForm";
 import { db } from "@/lib/db";
 import { getRateBook } from "@/lib/portal";
+import { getConfig } from "@/lib/settings";
+import { ALL_SERVICES } from "@/lib/stages";
+import type { Service } from "@/lib/types";
 
 export const metadata = { title: "Instant quote" };
 
-export default async function QuotePage() {
-  const zones = await db.list("delivery_zones", { order: ["sort", "asc"] });
-  const { settings } = await getRateBook();
+export default async function QuotePage({ searchParams }: { searchParams: Promise<{ service?: string }> }) {
+  const { service } = await searchParams;
+  const [zones, { settings }, pt, sailings, note, insurance, policies] = await Promise.all([
+    db.list("delivery_zones", { order: ["sort", "asc"] }),
+    getRateBook(),
+    getConfig("port_times"),
+    getConfig("sailings"),
+    getConfig("consolidation_note"),
+    getConfig("insurance"),
+    getConfig("policies"),
+  ]);
   const thisYear = new Date().getFullYear();
   const years = Array.from({ length: (settings.max_age_years ?? 12) + 4 }, (_, i) => thisYear + 1 - i);
+  const initial = ALL_SERVICES.includes(service as Service) ? (service as Service) : undefined;
   return (
     <div className="mx-auto max-w-6xl px-4 py-8 sm:py-12">
       <p className="label-muted">Instant quote</p>
-      <h1 className="mt-1 text-3xl font-extrabold tracking-tight sm:text-4xl">Your car, door to door, priced in a minute</h1>
+      <h1 className="mt-1 text-3xl font-extrabold tracking-tight sm:text-4xl">Your car, priced in a minute</h1>
       <p className="mt-2 max-w-2xl text-ink-2">
-        Tell us about the car you bought in the US. You&apos;ll see one estimated price for shipping, clearing and delivery, line by line.
+        Shipping from the US, clearing at Lagos, or both. You&apos;ll see one estimated price, line by line, and when each part is paid.{" "}
+        <Link href="/quote/find" className="font-bold text-sea underline">
+          Find a saved quote
+        </Link>
       </p>
       <div className="mt-8">
-        <QuoteForm zones={zones} years={years} />
+        <QuoteForm
+          zones={zones}
+          years={years}
+          initialService={initial}
+          extras={{
+            terminals: Object.keys(pt.terminals),
+            sailings,
+            consolidationNote: note,
+            insurance: `${insurance.covers}. Insured value: ${insurance.insured_value}.`,
+            holdPolicy: policies.fx_after_hold,
+          }}
+        />
       </div>
     </div>
   );

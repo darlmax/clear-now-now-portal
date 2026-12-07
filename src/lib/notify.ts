@@ -2,6 +2,7 @@ import "server-only";
 import fs from "node:fs";
 import nodemailer, { type Transporter } from "nodemailer";
 import {
+  ALERT_EMAIL,
   EMAIL_FROM,
   RESEND_API_KEY,
   SENDMAIL_PATH,
@@ -15,6 +16,7 @@ import {
   TERMII_WHATSAPP_TEMPLATE_ID,
 } from "./config";
 import { db, nowIso, uid } from "./db";
+import { can, isStaff, type Perm } from "./roles";
 import type { Notification, Profile } from "./types";
 
 type Result = { status: Notification["status"]; detail?: string };
@@ -130,7 +132,8 @@ export async function notifyCustomer(userId: string, subject: string, text: stri
     const url = `${SITE_URL}${link}`;
     await Promise.all([
       user.phone ? sendSms(user.id, user.phone, `Clear Now Now: ${text} ${url}`.slice(0, 600)) : null,
-      user.phone ? sendWhatsApp(user.id, user.phone, { name: firstName(user), update: text, link: url }) : null,
+      // WhatsApp only for clients who opted in at sign-up or in their account.
+      user.phone && user.whatsapp_opt_in ? sendWhatsApp(user.id, user.phone, { name: firstName(user), update: text, link: url }) : null,
       sendEmail(user.id, user.email, `Clear Now Now: ${subject}`, `Hello ${user.full_name},\n\n${text}\n\nSee your file: ${url}\n\nClear Now Now · Ship · Clear · Deliver`),
     ]);
   } catch (e) {
@@ -140,13 +143,33 @@ export async function notifyCustomer(userId: string, subject: string, text: stri
 
 const firstName = (u: Profile) => u.full_name.split(/\s+/)[0] || "there";
 
-/** Email the team (STAFF_EMAIL, or every admin) about client activity. Never throws. */
-export async function notifyStaff(subject: string, text: string, link: string) {
+/**
+ * Email the team about client activity. With `perm`, only staff who hold that permission
+ * (e.g. finance for approvals). STAFF_EMAIL, if set, always gets a copy. Never throws.
+ */
+export async function notifyStaff(subject: string, text: string, link: string, perm?: Perm) {
   try {
-    const to = STAFF_EMAIL ? [STAFF_EMAIL] : (await db.list("profiles", { where: { role: "admin" } })).map((p) => p.email);
+    const staff = (await db.list("profiles")).filter((p) => isStaff(p.role) && p.active && (!perm || can(p.role, perm)));
+    const to = Array.from(new Set([...(STAFF_EMAIL ? [STAFF_EMAIL] : []), ...staff.map((p) => p.email)]));
     const url = `${SITE_URL}${link}`;
     await Promise.all(to.map((addr) => sendEmail(null, addr, `[Clear Now Now staff] ${subject}`, `${text}\n\nOpen the file: ${url}`)));
   } catch (e) {
     console.error("staff notify failed", e);
+  }
+}
+
+/** Server errors and failed jobs: one email per distinct problem per hour. Never throws. */
+const g2 = globalThis as unknown as { __cnnAlerts?: Map<string, number> };
+export async function alertOps(subject: string, detail: string) {
+  try {
+    const seen = (g2.__cnnAlerts ??= new Map());
+    const key = subject.slice(0, 120);
+    if (Date.now() - (seen.get(key) ?? 0) < 3_600_000) return;
+    seen.set(key, Date.now());
+    console.error(`[ALERT] ${subject}\n${detail}`);
+    const to = ALERT_EMAIL || STAFF_EMAIL;
+    if (to) await sendEmail(null, to, `[Clear Now Now ALERT] ${subject}`, `${detail}\n\nTime: ${new Date().toISOString()}\nSite: ${SITE_URL}`);
+  } catch (e) {
+    console.error("alert failed", e);
   }
 }

@@ -1,11 +1,17 @@
-import { FxFetchButton, SettingsForm, TableEditor } from "@/components/RateEditors";
+import Link from "next/link";
+import { FxMarketButton, FxProposeForm, SettingsForm, TableEditor } from "@/components/RateEditors";
+import { requirePerm } from "@/lib/auth";
 import { db } from "@/lib/db";
+import { dateTime } from "@/lib/format";
+import { currentFx, FX_LABEL, FX_NOTE } from "@/lib/fx";
+import { can } from "@/lib/roles";
+import type { FxKind } from "@/lib/types";
 
-export const metadata = { title: "Admin · Quote rates" };
+export const metadata = { title: "Staff · Rates and exchange rates" };
 
-function Section({ title, note, children }: { title: string; note: string; children: React.ReactNode }) {
+function Section({ title, note, children, id }: { title: string; note: string; children: React.ReactNode; id?: string }) {
   return (
-    <section className="card min-w-0 p-5">
+    <section id={id} className="card min-w-0 p-5">
       <h2 className="text-lg font-extrabold">{title}</h2>
       <p className="mb-4 text-sm text-ink-2">{note}</p>
       {children}
@@ -13,61 +19,127 @@ function Section({ title, note, children }: { title: string; note: string; child
   );
 }
 
+const KINDS: FxKind[] = ["customs", "supplier", "customer"];
+
 export default async function RatesPage() {
-  const [settings, freight, towing, delivery, refs] = await Promise.all([
+  const me = await requirePerm("rates.propose", "/admin/rates");
+  const canPropose = can(me.role, "rates.propose");
+  const [settings, freight, towing, delivery, refs, fxAll, pending, profiles] = await Promise.all([
     db.list("rate_settings", { order: ["sort", "asc"] }),
     db.list("freight_lanes", { order: ["us_port", "asc"] }),
     db.list("towing_zones", { order: ["zip_from", "asc"] }),
     db.list("delivery_zones", { order: ["sort", "asc"] }),
     db.list("reference_values", { order: ["make", "asc"] }),
+    db.list("fx_rates", { order: ["created_at", "desc"], limit: 60 }),
+    db.list("approvals", { where: { status: "pending" } }),
+    db.list("profiles"),
   ]);
+  const fx = await Promise.all(KINDS.map((k) => currentFx(k)));
   const today = new Date().toISOString().slice(0, 10);
-  const expired = freight.filter((f) => f.valid_until && f.valid_until < today);
-  const ports = Array.from(new Set([...freight.map((f) => f.us_port), ...towing.map((t) => t.us_port)])).sort();
+  const expired = [...freight, ...towing, ...delivery].filter((f) => f.valid_until && f.valid_until < today).length;
+  const unverifiedRows = [...freight, ...towing, ...delivery].filter((f) => !f.verified_at).length;
+  const unverifiedSettings = settings.filter((s) => s.verify && !s.verified_at).length;
+  const ratePending = pending.filter((a) => a.kind === "rate_change" || a.kind === "fx_rate");
+  const name = (id: string | null) => profiles.find((p) => p.id === id)?.full_name ?? null;
+
   return (
     <div className="mx-auto flex max-w-6xl flex-col gap-6 px-4 py-8">
       <div>
-        <h1 className="text-3xl font-extrabold tracking-tight">Quote rate tables</h1>
+        <h1 className="text-3xl font-extrabold tracking-tight">Rates and exchange rates</h1>
         <p className="mt-1 max-w-3xl text-ink-2">
-          Every instant quote is built from these tables. The starting figures are placeholders from the blueprint. Replace them with written rate cards, and have the
-          licensed agent confirm anything marked VERIFY before quoting a client.
+          Every instant quote is built from these figures. Changes are proposals: a second authorised person approves them before quotes use them, and older quotes keep the rates
+          they were made with. While anything below is unverified or expired, quotes show as <b>indicative</b> and firm quotes can&apos;t be sent.
         </p>
       </div>
-      {expired.length > 0 && (
-        <p className="rounded-xl bg-amber/15 px-4 py-3 text-sm font-semibold">
-          {expired.length} freight rate{expired.length > 1 ? "s have" : " has"} passed its valid-until date ({expired.map((f) => `${f.us_port} ${f.method} ${f.size_class}`).join(", ")}). Quotes on these lanes hold for 1 day only until you enter a new carrier rate.
-        </p>
+
+      <div className="grid gap-3 sm:grid-cols-4">
+        {[
+          ["Exchange rates not verified", fx.filter((r) => !r?.approved_by).length],
+          ["Rate settings not verified", unverifiedSettings],
+          ["Supplier rows not verified", unverifiedRows],
+          ["Supplier rows expired", expired],
+        ].map(([l, n]) => (
+          <div key={l} className={`rounded-xl p-3 ${Number(n) > 0 ? "bg-amber/15" : "bg-green/10"}`}>
+            <p className="text-2xl font-extrabold">{n}</p>
+            <p className="text-xs font-semibold">{l}</p>
+          </div>
+        ))}
+      </div>
+      {ratePending.length > 0 && (
+        <Link href="/admin/approvals" className="rounded-xl bg-amber/20 px-4 py-3 text-sm font-bold">
+          {ratePending.length} rate change{ratePending.length > 1 ? "s are" : " is"} waiting for approval →
+        </Link>
       )}
-      <Section title="Rates, fees and exchange rate" note="Update the Customs exchange rate daily. Duty lines follow the Customs formula: duty, surcharge, levy, ECOWAS, processing, green tax, then VAT on the total.">
-        <div className="mb-4 rounded-xl bg-mist p-3">
-          <FxFetchButton />
-          <p className="mt-2 text-xs text-ink-2">
-            Pulls today&apos;s US$ to naira market rate. Customs sets its own rate through the CBN and has no public feed, so check it against the rate on a recent PAAR. Set &quot;Update the
-            exchange rate daily&quot; to 1 to do this automatically each morning.
-          </p>
+
+      <Section id="fx" title="Three exchange rates" note="Kept separate on purpose. Each has a source, an effective date and an approver. The market feed can only propose the supplier rate.">
+        <div className="grid gap-4 md:grid-cols-3">
+          {KINDS.map((k, i) => {
+            const r = fx[i];
+            return (
+              <div key={k} className="flex flex-col gap-3 rounded-xl border border-line p-4">
+                <div>
+                  <p className="font-extrabold">{FX_LABEL[k]}</p>
+                  <p className="mt-0.5 text-xs text-ink-2">{FX_NOTE[k]}</p>
+                </div>
+                <div className={`rounded-lg p-3 ${r?.approved_by && !(r.expires_at && r.expires_at < today) ? "bg-green/10" : "bg-amber/15"}`}>
+                  <p className="text-2xl font-extrabold">{r ? `₦${Number(r.rate).toLocaleString()}` : "Not set"}</p>
+                  {r && (
+                    <p className="text-xs">
+                      From {r.effective_date}
+                      {r.expires_at ? ` to ${r.expires_at}` : ""} · {r.source}
+                      <br />
+                      {r.approved_by ? `Approved by ${name(r.approved_by)}` : <b>Placeholder, not verified</b>}
+                      {r.expires_at && r.expires_at < today && <b className="text-danger"> · EXPIRED</b>}
+                    </p>
+                  )}
+                </div>
+                {canPropose && <FxProposeForm kind={k} label={k === "customs" ? "Customs rate" : k === "supplier" ? "Supplier rate" : "Customer rate"} />}
+                {canPropose && k === "supplier" && <FxMarketButton />}
+              </div>
+            );
+          })}
         </div>
-        <SettingsForm rows={settings} />
+        <details className="mt-4 text-sm">
+          <summary className="cursor-pointer font-bold text-sea">History</summary>
+          <ul className="mt-2 divide-y divide-line">
+            {fxAll.map((r) => (
+              <li key={r.id} className="flex flex-wrap justify-between gap-2 py-1.5">
+                <span>
+                  {FX_LABEL[r.kind].split(" (")[0]} ₦{Number(r.rate).toLocaleString()} from {r.effective_date} · {r.source}
+                </span>
+                <span className="text-xs text-ink-2">
+                  {r.status}
+                  {r.approved_at ? ` ${dateTime(r.approved_at)}` : ""}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </details>
       </Section>
-      <Section title="Ocean freight" note="Per car, US port to Lagos. Container rows are our share of a box. Set a valid-until date from the carrier's quote.">
+
+      <Section title="Duty, levies, fees and limits" note="Duty lines follow the Customs formula: duty, surcharge, levy, ECOWAS, processing, green tax, then VAT on the total. The licensed agent must tick each Customs figure as checked.">
+        <SettingsForm rows={settings.map((s) => ({ ...s, verifier: name(s.verified_by) }))} canPropose={canPropose} />
+      </Section>
+      <Section title="Ocean freight" note="Per car, US port to Lagos, from the carrier's written rate card. Container rows are our share of a box.">
         <TableEditor
           table="freight_lanes"
+          canPropose={canPropose}
           initial={freight as never}
           cols={[
             { key: "us_port", label: "US port" },
             { key: "method", label: "Method", options: ["container", "roro"] },
             { key: "size_class", label: "Size", options: ["sedan", "suv", "pickup"] },
             { key: "usd", label: "US$", type: "number" },
-            { key: "valid_until", label: "Valid until", type: "date" },
           ]}
         />
-        <p className="mt-2 text-xs text-ink-2">Ports in use: {ports.join(", ")}</p>
       </Section>
       <Section title="US towing zones" note="By the first three digits of the pickup ZIP code. The zone also picks the export port.">
         <TableEditor
           table="towing_zones"
+          canPropose={canPropose}
           initial={towing as never}
           cols={[
-            { key: "label", label: "Area", width: "34%" },
+            { key: "label", label: "Area", wide: true },
             { key: "zip_from", label: "ZIP from", type: "number" },
             { key: "zip_to", label: "ZIP to", type: "number" },
             { key: "us_port", label: "Export port" },
@@ -78,17 +150,20 @@ export default async function RatesPage() {
       <Section title="Delivery zones" note="Door delivery by area, from the haulier's zone card.">
         <TableEditor
           table="delivery_zones"
+          canPropose={canPropose}
           initial={delivery as never}
           cols={[
-            { key: "name", label: "Area", width: "60%" },
+            { key: "name", label: "Area", wide: true },
             { key: "ngn", label: "₦", type: "number" },
             { key: "sort", label: "Order", type: "number" },
           ]}
         />
       </Section>
-      <Section title="Customs reference values" note="The quote uses the higher of the price paid and this value, so a low invoice never gives a low duty estimate.">
+      <Section title="Customs reference values" note="The quote uses the higher of the price paid and this value, so a low invoice never gives a low duty estimate. Cars with no reference value go to manual review.">
         <TableEditor
           table="reference_values"
+          canPropose={canPropose}
+          supplier={false}
           initial={refs as never}
           cols={[
             { key: "make", label: "Make" },

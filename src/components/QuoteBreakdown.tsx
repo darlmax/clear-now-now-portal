@@ -1,5 +1,7 @@
 import { ngn, ngnShort, usd } from "@/lib/format";
-import type { QuoteLine } from "@/lib/types";
+import { paymentSchedule } from "@/lib/quote";
+import { payStagesFor } from "@/lib/stages";
+import type { FxSnapshot, QuoteLine, Service } from "@/lib/types";
 
 const GROUPS: { key: QuoteLine["group"]; label: string }[] = [
   { key: "shipping", label: "Shipping" },
@@ -16,7 +18,7 @@ const BASIS: Record<QuoteLine["basis"], string> = {
 
 export const DISCLAIMERS = [
   "This is an estimate. Customs duty, levies and VAT are set by Nigeria Customs on the PAAR, and that figure is final.",
-  "Naira amounts use today's Customs exchange rate and will change with it.",
+  "Duty is worked out at the Customs exchange rate. US$ costs use our customer rate. Both are shown above and can move after the hold date.",
   "Customs may value the car above the price you paid.",
   "Storage, demurrage and charges from a Customs query or late payment are extra.",
   "Freight and US costs are held until the date shown, subject to space on the sailing.",
@@ -30,6 +32,12 @@ export function QuoteBreakdown({
   high,
   fx,
   expires,
+  service,
+  indicative = false,
+  warnings = [],
+  review = [],
+  fxSnap,
+  version,
 }: {
   lines: QuoteLine[];
   total: number;
@@ -37,12 +45,47 @@ export function QuoteBreakdown({
   high: number;
   fx: number;
   expires: string;
+  service?: Service;
+  indicative?: boolean;
+  warnings?: string[];
+  review?: string[];
+  fxSnap?: FxSnapshot | null;
+  version?: string | null;
 }) {
   const usTotal = lines.reduce((a, l) => a + (l.usd ?? 0), 0);
+  const schedule = service ? paymentSchedule(lines, service) : [];
+  const names = service ? payStagesFor(service) : null;
   return (
     <div className="flex flex-col gap-5">
+      {indicative && (
+        <div className="rounded-2xl border border-amber bg-amber/15 p-4 text-sm">
+          <p className="font-extrabold">Indicative estimate, not a firm price</p>
+          <p className="mt-1">Some rates behind this figure are still being confirmed. We will confirm a firm price at stage 3 before you pay anything beyond the booking bill.</p>
+          {warnings.length > 0 && (
+            <details className="mt-1">
+              <summary className="cursor-pointer text-xs font-bold">Which rates</summary>
+              <ul className="mt-1 list-disc pl-5 text-xs">
+                {warnings.map((w) => (
+                  <li key={w}>{w}</li>
+                ))}
+              </ul>
+            </details>
+          )}
+        </div>
+      )}
+      {review.length > 0 && (
+        <div className="rounded-2xl border border-sea/40 bg-sea/5 p-4 text-sm">
+          <p className="font-extrabold">Our licensed agent will check this car first</p>
+          <ul className="mt-1 list-disc pl-5">
+            {review.map((r) => (
+              <li key={r}>{r}</li>
+            ))}
+          </ul>
+          <p className="mt-1 text-xs text-ink-2">You can still book. Nothing is charged beyond the booking bill until the check is done.</p>
+        </div>
+      )}
       <div className="rounded-2xl bg-navy p-5 text-white">
-        <p className="label-muted !text-white/60">Estimated total</p>
+        <p className="label-muted !text-white/60">{indicative ? "Indicative total" : "Estimated total"}</p>
         <p className="mt-1 text-4xl font-extrabold tracking-tight sm:text-5xl">{ngnShort(total)}</p>
         <p className="mt-1 text-sm text-white/75">
           {ngn(total)}
@@ -54,9 +97,36 @@ export function QuoteBreakdown({
           )}
         </p>
         <p className="mt-3 text-sm text-white/75">
-          US costs {usd(usTotal)} · ₦{fx.toLocaleString("en-NG")} per US$ · held until {expires}
+          {usTotal > 0 && <>US costs {usd(usTotal)} · </>}
+          {fxSnap ? (
+            <>
+              Customs rate ₦{fxSnap.customs.toLocaleString("en-NG")} · our US$ rate ₦{fxSnap.customer.toLocaleString("en-NG")}
+            </>
+          ) : (
+            <>₦{fx.toLocaleString("en-NG")} per US$</>
+          )}{" "}
+          · held until {expires}
         </p>
+        {version && <p className="mt-1 text-[11px] text-white/50">Rate version {version}</p>}
       </div>
+
+      {schedule.length > 0 && names && (
+        <section className="card p-4">
+          <h3 className="text-sm font-extrabold">When you pay</h3>
+          <ol className="mt-2 flex flex-col gap-1.5 text-sm">
+            {schedule.map((x) => (
+              <li key={x.pay} className="flex items-start justify-between gap-3">
+                <span>
+                  <b>{names[x.pay].title}</b>
+                  <span className="block text-xs text-ink-2">{names[x.pay].covers}</span>
+                </span>
+                <span className="font-bold whitespace-nowrap">{ngn(x.amount)}</span>
+              </li>
+            ))}
+          </ol>
+          <p className="mt-2 text-xs text-ink-2">Payment 2 is the exact duty on your PAAR, which may differ from this estimate. You only pay each bill when that stage is reached.</p>
+        </section>
+      )}
 
       <div className="flex flex-col gap-4">
         {GROUPS.map((g) => {
