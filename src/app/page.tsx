@@ -51,6 +51,9 @@ export default async function Home() {
             <p className="cnn-rise mt-4 text-sm text-white/70" style={{ animationDelay: ".6s" }}>
               {h.hero_note}
             </p>
+            <Link href="/how-it-works" className="cnn-rise mt-3 mr-5 inline-flex items-center gap-2 text-sm font-bold text-white hover:underline" style={{ animationDelay: ".65s" }}>
+              How it works →
+            </Link>
             <Link href="/app" className="cnn-rise mt-3 inline-flex items-center gap-2 text-sm font-bold text-green-2 hover:underline" style={{ animationDelay: ".7s" }}>
               <span aria-hidden>📱</span> Get the app on your phone
             </Link>
@@ -79,6 +82,9 @@ export default async function Home() {
           <Reveal className="text-center">
             <h2 className="text-3xl font-extrabold tracking-tight">{h.journey_heading}</h2>
             {h.journey_text && <p className="mx-auto mt-2 max-w-2xl text-ink-2">{h.journey_text}</p>}
+            <Link href="/how-it-works" className="mt-3 inline-block text-sm font-bold text-sea hover:underline">
+              See how it works, step by step →
+            </Link>
           </Reveal>
           <Reveal className="mt-10" delay={120}>
             <Journey steps={h.journey} />

@@ -90,6 +90,9 @@ const HOME_LABELS: Partial<Record<keyof HomepageText, string>> = {
   gallery_kicker: "Photo band small label",
   gallery_heading: "Photo band heading",
   gallery_text: "Photo band text",
+  how_heading: "How it works page: heading",
+  how_intro: "How it works page: intro",
+  how_example: "How it works page: worked-example note",
   journey_heading: "Journey section heading",
   journey_text: "Journey section text",
   tiles_heading: "Heading above the service tiles",
@@ -163,6 +166,57 @@ export function HomepageEditor({ value, defaults, readOnly }: { value: HomepageT
             <>
               <Field label="Step" value={t.title} onChange={(x) => s({ ...t, title: x })} readOnly={readOnly} />
               <Field label="Text" long value={t.text} onChange={(x) => s({ ...t, text: x })} readOnly={readOnly} />
+            </>
+          )}
+        />
+      </div>
+      <div>
+        <h3 className="mb-2 font-extrabold">How it works page: what we move</h3>
+        <ListEditor
+          items={v.how_cargo}
+          setItems={(x) => set("how_cargo", x)}
+          blank={{ title: "", text: "", link: "/cargo" }}
+          addLabel="Add a kind of cargo"
+          readOnly={readOnly}
+          render={(t, s) => (
+            <>
+              <Field label="Title" value={t.title} onChange={(x) => s({ ...t, title: x })} readOnly={readOnly} />
+              <Field label="Link" value={t.link} onChange={(x) => s({ ...t, link: x })} readOnly={readOnly} />
+              <Field label="Text" long value={t.text} onChange={(x) => s({ ...t, text: x })} readOnly={readOnly} />
+            </>
+          )}
+        />
+      </div>
+      <div>
+        <h3 className="mb-2 font-extrabold">How it works page: steps (what you do, what we do)</h3>
+        <ListEditor
+          items={v.how_steps}
+          setItems={(x) => set("how_steps", x)}
+          blank={{ title: "", you: "", we: "" }}
+          addLabel="Add a step"
+          readOnly={readOnly}
+          render={(t, s) => (
+            <>
+              <Field label="Step" value={t.title} onChange={(x) => s({ ...t, title: x })} readOnly={readOnly} />
+              <span />
+              <Field label="What you do" long value={t.you} onChange={(x) => s({ ...t, you: x })} readOnly={readOnly} />
+              <Field label="What we do" long value={t.we} onChange={(x) => s({ ...t, we: x })} readOnly={readOnly} />
+            </>
+          )}
+        />
+      </div>
+      <div>
+        <h3 className="mb-2 font-extrabold">How it works page: questions and answers</h3>
+        <ListEditor
+          items={v.how_faqs}
+          setItems={(x) => set("how_faqs", x)}
+          blank={{ q: "", a: "" }}
+          addLabel="Add a question"
+          readOnly={readOnly}
+          render={(t, s) => (
+            <>
+              <Field label="Question" value={t.q} onChange={(x) => s({ ...t, q: x })} readOnly={readOnly} />
+              <Field label="Answer" long value={t.a} onChange={(x) => s({ ...t, a: x })} readOnly={readOnly} />
             </>
           )}
         />

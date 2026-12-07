@@ -50,6 +50,9 @@ export default async function RootLayout({ children }: { children: React.ReactNo
               <Logo dark size={30} textClass={user ? "hidden min-[480px]:flex" : "flex"} />
             </Link>
             <nav className="ml-auto flex items-center gap-1 text-sm font-semibold whitespace-nowrap sm:gap-3">
+              <Link href="/how-it-works" className="hidden rounded-lg px-3 py-2 hover:bg-white/10 md:block">
+                How it works
+              </Link>
               <Link href="/quote" className="hidden rounded-lg px-3 py-2 hover:bg-white/10 sm:block">
                 Instant quote
               </Link>
@@ -101,6 +104,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
               <p>Clearing is done under the licence of {company.agent_name.includes(TBC) ? "a Customs licensed agent, named in your agreement" : `${company.agent_name} (licence ${company.agent_licence})`}. Duty, levies and VAT are set by Nigeria Customs on the PAAR.</p>
             </div>
             <nav className="flex flex-col gap-1.5" aria-label="Company">
+              <Link href="/how-it-works" className="hover:text-navy">How it works</Link>
               <Link href="/services" className="hover:text-navy">Services and what&apos;s included</Link>
               <Link href="/about" className="hover:text-navy">About us</Link>
               <Link href="/cargo" className="hover:text-navy">Container cargo</Link>

@@ -9,6 +9,9 @@ export type Promise_ = { title: string; text: string };
 export type HeroPhoto = { url: string; credit: string };
 export type Stat = { value: string; label: string };
 export type JourneyStep = { title: string; text: string };
+export type HowStep = { title: string; you: string; we: string };
+export type HowCargo = { title: string; text: string; link: string };
+export type Faq = { q: string; a: string };
 export type ServiceCard = { title: string; sub: string; link: string; items: string[] };
 export type HomepageText = {
   kicker: string;
@@ -30,6 +33,13 @@ export type HomepageText = {
   gallery_kicker: string;
   gallery_heading: string;
   gallery_text: string;
+  /** The "How it works" page. */
+  how_heading: string;
+  how_intro: string;
+  how_cargo: HowCargo[];
+  how_steps: HowStep[];
+  how_example: string;
+  how_faqs: Faq[];
   tiles_heading: string;
   tiles: Tile[];
   services_heading: string;
@@ -112,6 +122,30 @@ export const HOMEPAGE_DEFAULT: HomepageText = {
   gallery_kicker: "Port · Vessel · Your cargo",
   gallery_heading: "We handle the hard part at the port",
   gallery_text: "Our team and licensed agent work the terminal for you: duty, examination, release and gate-out, with a photo or paper for every step.",
+  how_heading: "How Clear Now Now works",
+  how_intro: "We ship, clear and deliver vehicles, containers and general cargo to Nigeria. You get one price up front, pay in stages as the work is done, and see every step in your portal with proof.",
+  how_cargo: [
+    { title: "Vehicles", text: "Cars, SUVs, vans and trucks from US sellers and auctions. Get an instant itemised quote in a minute.", link: "/quote" },
+    { title: "Containers", text: "Full 20ft or 40ft containers, or space in a shared one, for personal or business goods.", link: "/cargo" },
+    { title: "General cargo", text: "Machinery, equipment, goods for resale and personal effects. Our licensed agent checks the HS code and permits first.", link: "/cargo" },
+  ],
+  how_steps: [
+    { title: "Get a price", you: "Tell us what you're moving and where it is. Vehicles get an instant quote; containers and cargo send a short enquiry.", we: "Show an itemised price: what goes to Customs, to suppliers and to us. Nothing is hidden." },
+    { title: "Book and send documents", you: "Accept the quote, confirm the importer and upload the title, invoice or bill of lading from your portal.", we: "Check every document with our licensed agent and confirm a firm price before you pay beyond the booking bill." },
+    { title: "We ship it", you: "Pay the first bill when the price is confirmed. Track pickup, loading and sailing in your portal.", we: "Collect from the seller with photos, file export papers, book RoRo or container space and insure it." },
+    { title: "We clear it at the port", you: "Pay the duty exactly as Customs sets it on the PAAR, through the bank in your name.", we: "Register Form M, get the PAAR, handle examination, release and the terminal, and keep the port clock in view." },
+    { title: "We deliver it", you: "Pay the last bill before gate-out and choose door delivery or pickup.", we: "Gate-out, hand over the full paper pack, and deliver to your door with a signed handover." },
+    { title: "Final statement", you: "Download your receipts and statement any time.", we: "Show quoted against actual for every line. Money not spent on third-party costs comes back to you." },
+  ],
+  how_example: "Example: a 2019 Toyota Camry bought at a Texas auction on our full service. A container or general cargo follows the same steps, with its own documents.",
+  how_faqs: [
+    { q: "Do you only handle cars?", a: "No. We move vehicles, full and shared containers, and general cargo. Cars get an instant quote online; containers and cargo are priced by our licensed agent after a short enquiry." },
+    { q: "Do I pay everything up front?", a: "No. You pay in stages as each part of the work is reached, and every payment comes with an official receipt." },
+    { q: "Why can the duty differ from the quote?", a: "Nigeria Customs sets the final duty on the PAAR. Our quote estimates it from the same rules, and you pay exactly what the PAAR says, through the bank in your name." },
+    { q: "How do I follow my shipment?", a: "Sign in to your portal or the app. Every stage shows who is doing it, when, and its proof. You also get SMS and email at each step, and WhatsApp if you choose." },
+    { q: "Who clears my goods?", a: "A Customs licensed agent, named in your agreement, clears every shipment we handle." },
+    { q: "I already shipped. Can you just clear it?", a: "Yes. Choose Clearing only, or Clearing and delivery, and send us the bill of lading." },
+  ],
   tiles_heading: "What would you like us to handle?",
   tiles: [
     { title: "Ship a vehicle", sub: "USA to Nigeria", link: "/quote?service=ship_only", icon: "🚗" },
