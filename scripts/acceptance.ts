@@ -154,6 +154,21 @@ async function main() {
   await setConfig("messages", { ...(await getConfig("messages")), templates: { bill_due: { subject: "x", text: "Pay {amount} now" } } }, "system");
   check("wording: message templates editable", (await templateText("bill_due", { amount: "₦5" })) === "Pay ₦5 now");
 
+  // 13. Roles set by the owner, and the analytics dashboard.
+  const roles = await import("../src/lib/roles");
+  roles.setRoleOverrides({ support: { perms: ["shipments.view", "finance.view", "roles.manage"] }, r_warehouse: { label: "Warehouse", note: "", perms: ["cargo.manage"] } });
+  check("roles: owner can change a role's permissions", roles.can("support", "finance.view") && !roles.can("support", "messages.client"));
+  check("roles: owner-only permissions can't be given away", !roles.can("support", "roles.manage"));
+  check("roles: owner keeps everything whatever is saved", roles.can("owner", "roles.manage") && roles.can("admin", "finance.export"));
+  check("roles: an added role works and is listed", roles.can("r_warehouse", "cargo.manage") && !roles.can("r_warehouse", "shipments.view") && roles.staffRoles().includes("r_warehouse") && roles.ROLE_LABEL.r_warehouse === "Warehouse");
+  check("roles: clients never get staff permissions", !roles.can("customer", "shipments.view"));
+  roles.setRoleOverrides({});
+  check("roles: built-in defaults come back when nothing is saved", roles.can("support", "messages.client") && !roles.can("support", "finance.view"));
+  const { analytics } = await import("../src/lib/analytics");
+  const an = await analytics({ days: "" });
+  check("analytics: counts files and quotes", an.kpi.bookings >= 1 && an.kpi.quotes >= an.kpi.bookings && an.trend.length === 12, JSON.stringify({ b: an.kpi.bookings, q: an.kpi.quotes }));
+  check("analytics: revenue is our fee only, never pass-through", an.kpi.feeBooked > 0 && an.kpi.feeBooked < an.rows.reduce((t, r) => t + r.quote_total_ngn, 0));
+
   fs.rmSync(dir, { recursive: true, force: true });
   console.log(failed ? `\n${failed} check(s) failed` : "\nAll acceptance checks passed");
   process.exitCode = failed ? 1 : 0;

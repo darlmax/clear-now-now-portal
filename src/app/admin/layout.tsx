@@ -6,10 +6,12 @@ import { can, ROLE_LABEL, type Perm } from "@/lib/roles";
 const NAV: [string, string, Perm][] = [
   ["/admin", "Files", "shipments.view"],
   ["/admin/approvals", "Approvals", "shipments.view"],
+  ["/admin/analytics", "Analytics", "analytics.view"],
   ["/admin/finance", "Finance", "finance.view"],
-  ["/admin/rates", "Rates & FX", "rates.propose"],
+  ["/admin/rates", "Rates & FX", "rates.view"],
   ["/admin/cargo", "Cargo enquiries", "cargo.manage"],
   ["/admin/users", "Staff & users", "users.manage"],
+  ["/admin/roles", "Roles", "roles.manage"],
   ["/admin/audit", "Audit log", "audit.view"],
   ["/admin/settings", "Settings", "system.view"],
   ["/admin/wording", "Wording", "system.view"],

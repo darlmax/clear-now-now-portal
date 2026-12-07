@@ -31,7 +31,7 @@ const LINKS = [
 
 export default async function WordingPage() {
   const me = await requirePerm("system.view", "/admin/wording");
-  const ro = !can(me.role, "settings.edit");
+  const ro = !can(me.role, "content.edit");
   const [home, content, qt, pages, messages] = await Promise.all([homepageText(), getConfig("content"), quoteText(), pagesText(), getConfig("messages")]);
   const labels = { ...DEFAULT_SERVICE_LABEL } as Record<Service, string>;
   const stages = Object.fromEntries(ALL_SERVICES.map((s) => [s, defaultStagesFor(s).map(({ key, no, title, proof, hint, days }) => ({ key, no, title, proof, hint, days }))])) as Parameters<typeof ContentEditor>[0]["stages"];

@@ -31,6 +31,9 @@ export default async function Home() {
               </Link>
             </div>
             <p className="mt-4 text-sm text-white/60">{h.hero_note}</p>
+            <Link href="/app" className="mt-3 inline-flex items-center gap-2 text-sm font-bold text-green-2 hover:underline">
+              <span aria-hidden>📱</span> Get the app on your phone
+            </Link>
           </div>
           <HeroImagery uploaded={h.images} />
         </div>

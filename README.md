@@ -31,6 +31,8 @@ Online portal for shipping cars from the US to Nigeria, clearing them through Cu
 | Payments | `src/lib/payments.ts` | Paystack webhook signature required; status, reference, currency and exact amount verified; duplicates ignored; every event logged. |
 | Settings | `/admin/settings`, `/admin/launch` | Company and agent details, insurance, service boundaries, port free days, sailings, policies, stage gates, client reviews. Launch gate checklist with four sign-offs. |
 | Wording | `/admin/wording` | Everything clients read: homepage text, tiles, service cards and photos; service names, stage titles, proof, notes and typical days; payment names; document checklist; quote page text and small print; About, Terms and Privacy; every SMS, WhatsApp and email message. Blank = original wording. Audited. |
+| Analytics | `/admin/analytics` | Owner's business dashboard: quotes, bookings and conversion, fee and margin by month and service, quote-to-completion funnel, open files by step, time per stage against typical days, port-charge and delay risk, top clients and account types, staff workload. CSV export. |
+| Roles | `/admin/roles` | Owner sets what each role can open and do, module by module (view, create/edit, approve, export, manage), and can add roles. Owner always keeps everything; checked on the server for every page and action. |
 | Legal and trust | `/about`, `/terms`, `/privacy`, `/refunds`, `/complaints` | Drafts built from the settings, flagged for lawyer review. Versioned service agreement accepted at booking, with a stored snapshot. |
 | Operations | `/api/health`, `scripts/backup.sh`, `deploy/PRODUCTION.md` | Health check for uptime monitors, error alerts by email, security headers, daily backups and restore test, incident steps. |
 

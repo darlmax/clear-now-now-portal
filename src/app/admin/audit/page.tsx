@@ -1,3 +1,4 @@
+import { can } from "@/lib/roles";
 import Link from "next/link";
 import { requirePerm } from "@/lib/auth";
 import { db } from "@/lib/db";
@@ -14,7 +15,7 @@ const short = (v: unknown) => {
 
 export default async function AuditPage({ searchParams }: { searchParams: Promise<{ q?: string; who?: string; from?: string; to?: string }> }) {
   const sp = await searchParams;
-  await requirePerm("audit.view", "/admin/audit");
+  const me = await requirePerm("audit.view", "/admin/audit");
   const [rows, staff] = await Promise.all([db.list("audit_log", { order: ["created_at", "desc"], limit: 2000 }), db.list("profiles")]);
   const q = (sp.q ?? "").toLowerCase();
   const list = rows
@@ -32,9 +33,11 @@ export default async function AuditPage({ searchParams }: { searchParams: Promis
           <h1 className="text-3xl font-extrabold tracking-tight">Audit log</h1>
           <p className="mt-1 max-w-3xl text-ink-2">Every important action: who, when, the old and new values and the reason. Entries can&apos;t be edited or deleted.</p>
         </div>
-        <a href={`/admin/audit/export${qs ? `?${qs}` : ""}`} className="btn-ghost !py-2">
-          Export CSV
-        </a>
+        {can(me.role, "audit.export") && (
+          <a href={`/admin/audit/export${qs ? `?${qs}` : ""}`} className="btn-ghost !py-2">
+            Export CSV
+          </a>
+        )}
       </div>
       <form className="card mt-5 grid gap-2 p-4 sm:grid-cols-[1fr_auto_auto_auto_auto]">
         <input name="q" defaultValue={sp.q} className="input" placeholder="Search action, file, reason" />

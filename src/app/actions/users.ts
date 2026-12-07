@@ -8,10 +8,10 @@ import { decryptText, encryptText } from "@/lib/crypto";
 import { db, nowIso, uid } from "@/lib/db";
 import { hashPassword } from "@/lib/password";
 import { sendEmail } from "@/lib/notify";
-import { isStaff, ROLE_LABEL, STAFF_ROLES } from "@/lib/roles";
+import { isStaff, normRole, ROLE_LABEL, staffRoles } from "@/lib/roles";
 import { checkTotp, newSecret, otpauthUrl } from "@/lib/totp";
 import { randomBytes } from "node:crypto";
-import type { Role, StaffRole } from "@/lib/types";
+import type { Role } from "@/lib/types";
 
 type R = { error?: string; ok?: string } | undefined;
 const str = (fd: FormData, k: string, max = 200) => String(fd.get(k) ?? "").trim().slice(0, max);
@@ -24,9 +24,10 @@ export async function setRoleAction(_: R, fd: FormData): Promise<R> {
   const id = str(fd, "user_id");
   const role = str(fd, "role") as Role;
   if (id === a.user.id) return { error: "You can't change your own role." };
-  if (role !== "customer" && !STAFF_ROLES.includes(role as StaffRole)) return { error: "Choose a role." };
+  if (role !== "customer" && !staffRoles().includes(role)) return { error: "Choose a role." };
   const p = await db.get("profiles", { id });
   if (!p) return { error: "User not found." };
+  if ((role === "owner" || normRole(p.role) === "owner") && normRole(a.user.role) !== "owner") return { error: "Only an owner can give or take away the Owner role." };
   if (p.role === role) return { ok: "No change." };
   await db.update("profiles", { id }, { role });
   await endAllSessions(id);
@@ -58,13 +59,15 @@ export async function addStaffAction(_: R, fd: FormData): Promise<R> {
   if ("error" in a) return a;
   const email = str(fd, "email").toLowerCase();
   const full_name = str(fd, "full_name", 120);
-  const role = str(fd, "role") as StaffRole;
+  const role = str(fd, "role") as Role;
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return { error: "Enter a valid email." };
   if (!full_name) return { error: "Enter their name." };
-  if (!STAFF_ROLES.includes(role)) return { error: "Choose a role." };
+  if (!staffRoles().includes(role)) return { error: "Choose a role." };
+  if (role === "owner" && normRole(a.user.role) !== "owner") return { error: "Only an owner can add another owner." };
   const existing = await db.get("credentials", { email });
   if (existing) {
     const p = await db.get("profiles", { id: existing.id });
+    if (p && normRole(p.role) === "owner" && normRole(a.user.role) !== "owner") return { error: "Only an owner can change another owner's role." };
     if (p && p.role !== role) {
       await db.update("profiles", { id: p.id }, { role, active: true });
       await db.update("credentials", { id: p.id }, { disabled: false });

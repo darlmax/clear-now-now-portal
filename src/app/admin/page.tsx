@@ -1,5 +1,6 @@
 import Link from "next/link";
-import { requirePerm } from "@/lib/auth";
+import { requireStaff } from "@/lib/auth";
+import { can as canDo } from "@/lib/roles";
 import { db } from "@/lib/db";
 import { date, daysBetween, ngn } from "@/lib/format";
 import { getConfig } from "@/lib/settings";
@@ -21,7 +22,14 @@ const FILTERS = [
 
 export default async function AdminHome({ searchParams }: { searchParams: Promise<{ f?: string; q?: string; denied?: string }> }) {
   const { f = "all", q = "", denied } = await searchParams;
-  const me = await requirePerm("shipments.view");
+  const me = await requireStaff();
+  if (!canDo(me.role, "shipments.view"))
+    return (
+      <div className="mx-auto max-w-3xl px-4 py-10">
+        <h1 className="text-2xl font-extrabold">Welcome, {me.full_name.split(" ")[0]}</h1>
+        <p className="mt-2 text-ink-2">{denied ? "Your role doesn't include that page. " : ""}Your role doesn&apos;t include client files. Use the menu above for the parts of the staff area your role can open, or ask the owner to change your role.</p>
+      </div>
+    );
   const [ships, due, profiles, pt] = await Promise.all([
     db.list("shipments", { order: ["updated_at", "desc"] }),
     db.list("payments", { where: { status: "due" } }),
