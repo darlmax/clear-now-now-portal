@@ -1,4 +1,5 @@
 import { baselineLinesPure } from "./lines";
+import { feeUpfront } from "./quote";
 import type { CostActual, Payment, Quote, QuoteLine, Refund, Shipment } from "./types";
 
 export type LedgerRow = {
@@ -38,11 +39,11 @@ export type Ledger = {
   realizedMargin: number | null;
 };
 
-const feeShare = (p: Payment, fee: number, service: string) => {
+const feeShare = (p: Payment, fee: number, up: number, service: string) => {
   if (p.kind !== "stage") return 0;
   if (service === "ship_only" || service === "ship_support") return p.pay_stage === 1 ? fee : 0;
-  if (p.pay_stage === 1) return Math.round(fee / 2);
-  if (p.pay_stage === 4) return fee - Math.round(fee / 2);
+  if (p.pay_stage === 1) return up;
+  if (p.pay_stage === 4) return fee - up;
   return 0;
 };
 
@@ -97,7 +98,7 @@ export function shipmentLedger(s: Shipment, quote: Quote | null, payments: Payme
   return {
     rows,
     fee,
-    feeEarned: live.filter((p) => p.status === "paid").reduce((a, p) => a + feeShare(p, fee, s.service), 0),
+    feeEarned: live.filter((p) => p.status === "paid").reduce((a, p) => a + feeShare(p, fee, feeUpfront(lines.find((l) => l.key === "our_fee")), s.service), 0),
     passQuoted,
     passActual,
     billed: live.reduce((a, p) => a + p.amount_ngn, 0),

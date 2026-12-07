@@ -403,13 +403,14 @@ INSERT IGNORE INTO `rate_settings` (`key`, `label`, `value`, `unit`, `verify`, `
   ('fee_clear_only_ngn', 'Our fee, clearing only (price to be set)', 250000, '₦', 0, 21, 'Blueprint v1.1 placeholder', NULL, NULL, NULL, NULL),
   ('fee_clear_deliver_ngn', 'Our fee, clearing and delivery (price to be set)', 300000, '₦', 0, 22, 'Blueprint v1.1 placeholder', NULL, NULL, NULL, NULL),
   ('clear_default_freight_usd', 'Clearing only: freight assumed until the bill of lading is checked', 1200, 'US$', 0, 23, 'Blueprint v1.1 placeholder', NULL, NULL, NULL, NULL),
-  ('quote_valid_days', 'Days a quote is held', 7, 'days', 0, 24, 'Blueprint v1.1 placeholder', NULL, NULL, NULL, NULL),
-  ('range_low_pct', 'Likely range, low side', 7, '% of estimated lines', 0, 25, 'Blueprint v1.1 placeholder', NULL, NULL, NULL, NULL),
-  ('contingency_pct', 'Likely range, high side (contingency)', 10, '% of estimated lines', 0, 26, 'Blueprint v1.1 placeholder', NULL, NULL, NULL, NULL),
-  ('bill_due_days', 'Days to pay each bill', 3, 'days', 0, 27, 'Blueprint v1.1 placeholder', NULL, NULL, NULL, NULL),
-  ('reprice_threshold_pct', 'Stage 3: client must re-accept if the total moves more than', 5, '%', 0, 28, 'Blueprint v1.1 placeholder', NULL, NULL, NULL, NULL),
-  ('fx_auto_propose', 'Each morning, propose the market rate as the supplier rate for approval (1 = yes, 0 = no)', 0, '', 0, 29, 'Blueprint v1.1 placeholder', NULL, NULL, NULL, NULL),
-  ('doc_reminder_days', 'Remind clients of missing documents every', 2, 'days', 0, 30, 'Blueprint v1.1 placeholder', NULL, NULL, NULL, NULL);
+  ('fee_upfront_pct', 'Part of our fee billed with payment 1 (the rest before delivery or release)', 50, '%', 0, 24, 'Blueprint v1.1 placeholder', NULL, NULL, NULL, NULL),
+  ('quote_valid_days', 'Days a quote is held', 7, 'days', 0, 25, 'Blueprint v1.1 placeholder', NULL, NULL, NULL, NULL),
+  ('range_low_pct', 'Likely range, low side', 7, '% of estimated lines', 0, 26, 'Blueprint v1.1 placeholder', NULL, NULL, NULL, NULL),
+  ('contingency_pct', 'Likely range, high side (contingency)', 10, '% of estimated lines', 0, 27, 'Blueprint v1.1 placeholder', NULL, NULL, NULL, NULL),
+  ('bill_due_days', 'Days to pay each bill', 3, 'days', 0, 28, 'Blueprint v1.1 placeholder', NULL, NULL, NULL, NULL),
+  ('reprice_threshold_pct', 'Stage 3: client must re-accept if the total moves more than', 5, '%', 0, 29, 'Blueprint v1.1 placeholder', NULL, NULL, NULL, NULL),
+  ('fx_auto_propose', 'Each morning, propose the market rate as the supplier rate for approval (1 = yes, 0 = no)', 0, '', 0, 30, 'Blueprint v1.1 placeholder', NULL, NULL, NULL, NULL),
+  ('doc_reminder_days', 'Remind clients of missing documents every', 2, 'days', 0, 31, 'Blueprint v1.1 placeholder', NULL, NULL, NULL, NULL);
 
 INSERT IGNORE INTO `freight_lanes` (`id`, `us_port`, `method`, `size_class`, `usd`, `supplier`, `currency`, `valid_until`, `exclusions`, `verified_at`) VALUES
   ('fl-0-roro-sedan', 'Houston, TX', 'roro', 'sedan', 1000, '', 'USD', NULL, '', NULL),

@@ -152,7 +152,7 @@ export function seedData(): Partial<{ [K in TableName]: Tables[K][] }> {
       created_at: day(billed),
     });
   const payments = [
-    pay(1, -41, -40, billFromQuote(q.lines, 1, "full"), "US towing, export filing, ocean freight, insurance and 50% of our fee"),
+    pay(1, -41, -40, billFromQuote(q.lines, 1, "full"), "US towing, export filing, ocean freight, insurance and the booking part of our fee"),
     pay(2, -12, -11, 4020000, "Duty, levies and VAT exactly as assessed on the PAAR"),
     pay(3, -2, null, billFromQuote(q.lines, 3, "full"), "Licensed agent, terminal, shipping line and port charges"),
   ];

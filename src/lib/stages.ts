@@ -139,8 +139,8 @@ export function payStagesFor(service: Service): Record<PayStage, PayStageInfo> {
   const clear = isClearing(service);
   return {
     1: clear
-      ? { title: "Payment 1 · Quote accepted", short: "Booking", covers: "50% of our fee" }
-      : { title: "Payment 1 · Quote accepted", short: "Shipping and booking", covers: "US towing, export filing, ocean freight, insurance and 50% of our fee" },
+      ? { title: "Payment 1 · Quote accepted", short: "Booking", covers: "The booking part of our fee" }
+      : { title: "Payment 1 · Quote accepted", short: "Shipping and booking", covers: "US towing, export filing, ocean freight, insurance and the booking part of our fee" },
     2: { title: "Payment 2 · PAAR issued", short: "Customs duty", covers: "Duty, levies and VAT exactly as assessed on the PAAR, paid to Customs through the bank" },
     3: { title: "Payment 3 · Car arrives", short: "Port clearance", covers: "Licensed agent, terminal, shipping line and port charges" },
     4: weDeliver(service)

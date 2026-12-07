@@ -2,7 +2,7 @@ import { notFound, redirect } from "next/navigation";
 import { LiveRefresh } from "@/components/ShipmentClient";
 import { Documents, FirmQuotePanel, Messages, PaymentSchedule, PaymentsPanel, QuoteVsActual, ShipmentHeader, StageTimeline, Summary, WhatsNext } from "@/components/ShipmentView";
 import { requireUser } from "@/lib/auth";
-import { SUPPORT_WHATSAPP } from "@/lib/config";
+import { supportContact } from "@/lib/settings";
 import { getShipmentFor, loadShipmentBundle } from "@/lib/portal";
 import { isStaff } from "@/lib/roles";
 import { getConfig } from "@/lib/settings";
@@ -13,6 +13,7 @@ export default async function ShipmentPage({ params, searchParams }: { params: P
   const { id } = await params;
   const sp = await searchParams;
   const user = await requireUser(`/shipments/${id}`);
+  const wa = (await supportContact()).whatsapp;
   // Staff use the staff view, which shows internal notes and controls.
   if (isStaff(user.role)) redirect(`/admin/shipments/${id}`);
   const s = await getShipmentFor(user, id);
@@ -38,8 +39,8 @@ export default async function ShipmentPage({ params, searchParams }: { params: P
           <Messages s={s} b={b} me={user} />
           <Documents s={s} b={b} canUpload me={user} />
           <Summary s={s} b={b} />
-          {SUPPORT_WHATSAPP && (
-            <a className="btn-ghost text-center" href={`https://wa.me/${SUPPORT_WHATSAPP}?text=${encodeURIComponent(`Hello Clear Now Now, about my file ${s.ref}: `)}`} target="_blank" rel="noopener">
+          {wa && (
+            <a className="btn-ghost text-center" href={`https://wa.me/${wa}?text=${encodeURIComponent(`Hello Clear Now Now, about my file ${s.ref}: `)}`} target="_blank" rel="noopener">
               Chat with us on WhatsApp
             </a>
           )}

@@ -30,6 +30,7 @@ const S: [string, string, number, string, boolean][] = [
   ["fee_clear_only_ngn", "Our fee, clearing only (price to be set)", 250000, "₦", false],
   ["fee_clear_deliver_ngn", "Our fee, clearing and delivery (price to be set)", 300000, "₦", false],
   ["clear_default_freight_usd", "Clearing only: freight assumed until the bill of lading is checked", 1200, "US$", false],
+  ["fee_upfront_pct", "Part of our fee billed with payment 1 (the rest before delivery or release)", 50, "%", false],
   ["quote_valid_days", "Days a quote is held", 7, "days", false],
   ["range_low_pct", "Likely range, low side", 7, "% of estimated lines", false],
   ["contingency_pct", "Likely range, high side (contingency)", 10, "% of estimated lines", false],

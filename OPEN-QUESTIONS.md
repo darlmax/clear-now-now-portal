@@ -16,7 +16,7 @@ The portal is built so each of these can be entered without a developer (Setting
 ## For the founders
 
 9. **Fees per service**: full ₦400k, ship only, ship plus support, clearing only ₦250k, clearing and delivery ₦300k are placeholders.
-10. **Fee split**: 50% at booking and 50% before delivery (her suggestion, built in). Confirm, or give another split.
+10. **Fee split**: 50% at booking and 50% before delivery is the starting setting (her suggestion). Change it in Rates & FX ("Part of our fee billed with payment 1"); a second person approves.
 11. **FX policy**: buffer between supplier and customer rate, how long a quote's naira price holds, and what happens after (the draft says US$ lines re-price at the day's customer rate; duty always follows the PAAR).
 12. **Refund and cancellation** terms, and how fast savings are paid back.
 13. **Insurer**: name, insured value basis, cover, exclusions, claims steps.

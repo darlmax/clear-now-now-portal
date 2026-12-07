@@ -1,18 +1,17 @@
 import { DocPage } from "@/components/DocPage";
-import { SUPPORT_WHATSAPP } from "@/lib/config";
-import { getConfig } from "@/lib/settings";
+import { getConfig, supportContact } from "@/lib/settings";
 
 export const metadata = { title: "Complaints" };
 
 export default async function ComplaintsPage() {
-  const [c, p] = await Promise.all([getConfig("company"), getConfig("policies")]);
+  const [c, p, sc] = await Promise.all([getConfig("company"), getConfig("policies"), supportContact()]);
   return (
     <DocPage kicker="Help" title="Complaints" draft>
       <p>{p.complaints}</p>
       <h2>How to reach us</h2>
       <ul>
         <li>Message us from your file in the portal (fastest: the whole history is there).</li>
-        {SUPPORT_WHATSAPP && <li>WhatsApp: +{SUPPORT_WHATSAPP}</li>}
+        {sc.whatsapp && <li>WhatsApp: +{sc.whatsapp}</li>}
         <li>Phone: {c.phone}</li>
         <li>Email: {c.email}</li>
       </ul>

@@ -214,7 +214,9 @@ export function computeQuote(input: QuoteInput, book: RateBook, now = new Date()
   }
 
   const feeKey = `fee_${input.service === "ship_support" ? "ship_support" : input.service}_ngn`;
-  lines.push({ key: "our_fee", label: "Clear Now Now fee", group: "fee", ngn: r(s[feeKey] ?? s.fee_full_ngn), pay: "1+4", basis: "fixed", payee: "company" });
+  const fee = r(s[feeKey] ?? s.fee_full_ngn);
+  const upPct = Math.min(100, Math.max(0, s.fee_upfront_pct ?? 50));
+  lines.push({ key: "our_fee", label: "Clear Now Now fee", group: "fee", ngn: fee, pay: "1+4", basis: "fixed", payee: "company", upfront: r((fee * upPct) / 100) });
 
   const total = lines.reduce((a, l) => a + l.ngn, 0);
   const variable = lines.filter((l) => l.basis === "estimate").reduce((a, l) => a + l.ngn, 0);
@@ -239,15 +241,20 @@ export function computeQuote(input: QuoteInput, book: RateBook, now = new Date()
 }
 
 /** Pre-fill amounts for each of the four bills from the quote lines. */
+/** The booking part of our fee; quotes made before the split was configurable used 50%. */
+export const feeUpfront = (l: QuoteLine | undefined) => (l ? (l.upfront ?? Math.round(l.ngn / 2)) : 0);
+
 export function billFromQuote(lines: QuoteLine[], payStage: 1 | 2 | 3 | 4, service: string) {
-  const fee = lines.find((l) => l.key === "our_fee")?.ngn ?? 0;
+  const feeLine = lines.find((l) => l.key === "our_fee");
+  const fee = feeLine?.ngn ?? 0;
+  const up = feeUpfront(feeLine);
   const sum = (p: number) => lines.filter((l) => l.pay === p).reduce((a, l) => a + l.ngn, 0);
   if (service === "ship_only" || service === "ship_support") {
     // Ship-only and ship-plus-support pay everything we handle at once.
     return payStage === 1 ? sum(1) + fee : 0;
   }
-  if (payStage === 1) return sum(1) + Math.round(fee / 2);
-  if (payStage === 4) return sum(4) + (fee - Math.round(fee / 2));
+  if (payStage === 1) return sum(1) + up;
+  if (payStage === 4) return sum(4) + (fee - up);
   return sum(payStage);
 }
 

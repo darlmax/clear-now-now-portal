@@ -20,6 +20,8 @@ export type CompanyInfo = {
   agent_name: string;
   agent_licence: string;
   insurance_summary: string;
+  /** WhatsApp number clients can chat with, digits with country code, e.g. 2348031234567. Empty hides the button. */
+  whatsapp: string;
 };
 export type InsuranceInfo = { insurer: string; insured_value: string; covers: string; exclusions: string; claims: string };
 export type ServiceBoundary = { included: string[]; excluded: string[] };
@@ -73,6 +75,7 @@ export const CONFIG_DEFAULTS: ConfigShape = {
     agent_name: TBC,
     agent_licence: TBC,
     insurance_summary: TBC,
+    whatsapp: "",
   },
   insurance: {
     insurer: TBC,
@@ -150,6 +153,14 @@ export async function setConfig<K extends keyof ConfigShape>(key: K, value: Conf
 }
 
 /** Rate setting value by key (numbers in Admin > Rates). */
+/** Contact details for clients: Settings first, environment variables as the fallback. */
+export async function supportContact() {
+  const c = await getConfig("company");
+  const { SUPPORT_WHATSAPP, SUPPORT_PHONE, SUPPORT_EMAIL } = await import("./config");
+  const real = (v: string) => (v && !v.includes(TBC) ? v : "");
+  return { whatsapp: c.whatsapp.replace(/\D/g, "") || SUPPORT_WHATSAPP, phone: real(c.phone) || SUPPORT_PHONE, email: real(c.email) || SUPPORT_EMAIL };
+}
+
 export async function setting(key: string, fallback: number) {
   const r = await db.get("rate_settings", { key });
   return r ? Number(r.value) : fallback;

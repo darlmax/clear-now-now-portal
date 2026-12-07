@@ -61,7 +61,7 @@ export default async function SettingsPage() {
           k="company"
           value={company}
           readOnly={ro}
-          labels={{ legal_name: "Registered name", cac_number: "CAC registration number", agent_name: "Licensed Customs agent (company)", agent_licence: "Agent licence number", insurance_summary: "Insurance in one line" }}
+          labels={{ legal_name: "Registered name", cac_number: "CAC registration number", agent_name: "Licensed Customs agent (company)", agent_licence: "Agent licence number", insurance_summary: "Insurance in one line", whatsapp: "WhatsApp number for clients (e.g. 2348031234567)" }}
         />
       </Section>
       <Section id="insurance" title="Marine insurance" note="From the insurer's policy schedule.">

@@ -1,6 +1,6 @@
 // Checks the quote engine against the worked example in blueprint v1.1, page 10,
 // plus the pre-launch report rules (manufacture date, manual review, clearing-only, indicative).
-import { computeQuote, type RateBook } from "../src/lib/quote";
+import { billFromQuote, computeQuote, type RateBook } from "../src/lib/quote";
 import { PLACEHOLDER_FX, seedDelivery, seedFreight, seedRefs, seedSettings, seedTowing } from "../src/lib/seed-rates";
 import type { QuoteInput } from "../src/lib/types";
 
@@ -58,3 +58,12 @@ const cd = computeQuote({ ...base, service: "clear_deliver", pickup_zip: "", arr
 expect("clear + deliver: has delivery", cd.ok && cd.lines.some((l) => l.group === "delivery"), true);
 const noFreight = computeQuote({ ...base, service: "clear_only", pickup_zip: "", arrival_status: "at_sea" }, book, day);
 expect("clear only without freight paid → review or indicative", noFreight.ok && (noFreight.indicative || noFreight.review.length > 0), true);
+
+// Owner-set fee split (Rates & FX > "Part of our fee billed with payment 1").
+const split = computeQuote(base, { ...book, settings: { ...book.settings, fee_upfront_pct: 30 } }, day);
+if (split.ok) {
+  const fee = split.lines.find((l) => l.key === "our_fee")!;
+  const pay1Third = split.lines.filter((l) => l.pay === 1).reduce((a, l) => a + l.ngn, 0);
+  expect("fee split 30%: payment 1 carries 30% of the fee", billFromQuote(split.lines, 1, "full") - pay1Third, Math.round(fee.ngn * 0.3), 1);
+  expect("fee split 30%: payment 4 carries the other 70%", billFromQuote(split.lines, 4, "full") - split.lines.filter((l) => l.pay === 4).reduce((a, l) => a + l.ngn, 0), fee.ngn - Math.round(fee.ngn * 0.3), 1);
+}

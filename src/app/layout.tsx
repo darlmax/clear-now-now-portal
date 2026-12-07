@@ -3,9 +3,9 @@ import { Archivo, Plus_Jakarta_Sans } from "next/font/google";
 import Link from "next/link";
 import { Logo } from "@/components/Logo";
 import { getUser } from "@/lib/auth";
-import { DEMO_MODE, IS_PRODUCTION, PAYSTACK_SECRET_KEY, PAYSTACK_TEST, SUPPORT_WHATSAPP } from "@/lib/config";
+import { DEMO_MODE, IS_PRODUCTION, PAYSTACK_SECRET_KEY, PAYSTACK_TEST } from "@/lib/config";
 import { isStaff } from "@/lib/roles";
-import { getConfig, TBC } from "@/lib/settings";
+import { getConfig, supportContact, TBC } from "@/lib/settings";
 import { logoutAction } from "./actions/auth";
 import "./globals.css";
 
@@ -19,7 +19,7 @@ export const metadata: Metadata = {
 export const viewport: Viewport = { themeColor: "#0A1F3D", width: "device-width", initialScale: 1 };
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
-  const [user, company] = await Promise.all([getUser(), getConfig("company")]);
+  const [user, company, sc] = await Promise.all([getUser(), getConfig("company"), supportContact()]);
   return (
     <html lang="en" className={`${jakarta.variable} ${archivo.variable} h-full antialiased`}>
       <body className="flex min-h-full flex-col font-sans">
@@ -97,8 +97,8 @@ export default async function RootLayout({ children }: { children: React.ReactNo
               <Link href="/privacy" className="hover:text-navy">Privacy Policy</Link>
               <Link href="/refunds" className="hover:text-navy">Refunds and cancellation</Link>
               <Link href="/complaints" className="hover:text-navy">Complaints</Link>
-              {SUPPORT_WHATSAPP && (
-                <a className="font-bold text-sea underline" href={`https://wa.me/${SUPPORT_WHATSAPP}`} target="_blank" rel="noopener">
+              {sc.whatsapp && (
+                <a className="font-bold text-sea underline" href={`https://wa.me/${sc.whatsapp}`} target="_blank" rel="noopener">
                   Chat with us on WhatsApp
                 </a>
               )}

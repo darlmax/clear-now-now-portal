@@ -242,7 +242,7 @@ export async function sendFirmQuoteAction(_: R, fd: FormData): Promise<R> {
   for (const l of q.lines) {
     const v = Number(fd.get(`line_${l.key}`));
     if (!Number.isFinite(v) || v < 0) return { error: `Enter an amount for ${l.label}.` };
-    lines.push({ ...l, ngn: Math.round(v) });
+    lines.push({ ...l, ngn: Math.round(v), ...(l.upfront != null && l.ngn ? { upfront: Math.round((l.upfront * v) / l.ngn) } : {}) });
   }
   const total = lines.reduce((x, l) => x + l.ngn, 0);
   const threshold = await setting("reprice_threshold_pct", 5);

@@ -72,6 +72,8 @@ export type QuoteLine = {
   /** Who the money is for: a third party (duty, freight, terminal) or Clear Now Now's own fee. */
   payee?: "third_party" | "company";
   detail?: string;
+  /** Our fee only: the part billed with payment 1 (the rest with payment 4). Set from the owner's split when the quote is made. */
+  upfront?: number;
 };
 
 export type FxSnapshot = { customs: number; customer: number; supplier: number };

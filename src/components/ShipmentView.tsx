@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { clientExtraDecisionAction } from "@/app/actions/finance";
 import { firmQuoteDecisionAction, payAction } from "@/app/actions/shipment";
-import { SUPPORT_EMAIL, SUPPORT_PHONE, SUPPORT_WHATSAPP } from "@/lib/config";
+import { supportContact } from "@/lib/settings";
 import { shipmentLedger } from "@/lib/finance";
 import { date, dateTime, ngn } from "@/lib/format";
 import { baselineLinesPure } from "@/lib/lines";
@@ -90,10 +90,11 @@ export function ShipmentHeader({ s, b, pt }: { s: Shipment; b: ShipmentBundle; p
 }
 
 /** The client's next step: what happens, who acts, amount due, estimated date, how to reach us. */
-export function WhatsNext({ s, b }: { s: Shipment; b: ShipmentBundle }) {
+export async function WhatsNext({ s, b }: { s: Shipment; b: ShipmentBundle }) {
   const n = whatsNext(s, b);
   if (!n) return null;
-  const contact = [SUPPORT_WHATSAPP && `WhatsApp +${SUPPORT_WHATSAPP}`, SUPPORT_PHONE && `call ${SUPPORT_PHONE}`, SUPPORT_EMAIL && `email ${SUPPORT_EMAIL}`].filter(Boolean).join(", ");
+  const sc = await supportContact();
+  const contact = [sc.whatsapp && `WhatsApp +${sc.whatsapp}`, sc.phone && `call ${sc.phone}`, sc.email && `email ${sc.email}`].filter(Boolean).join(", ");
   return (
     <section className={`card p-5 ${n.urgent ? "border-amber ring-2 ring-amber/30" : "border-green ring-2 ring-green/15"}`}>
       <p className="label-muted">What happens next</p>
