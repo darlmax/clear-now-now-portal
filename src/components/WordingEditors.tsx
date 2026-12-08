@@ -285,6 +285,9 @@ export function HomepageEditor({ value, defaults, readOnly }: { value: HomepageT
   );
 }
 
+/** Photos shipped with the site for the port photo band (see HeroImagery). */
+const BAND_DEFAULT: Record<string, string> = { port: "roro-deck", vessel: "ship-at-sea", car: "tow-truck" };
+
 function PhotoSlot({ slot, label, current, readOnly, base }: { slot: "hero" | "port" | "vessel" | "car"; label: string; current: string; readOnly: boolean; base: string }) {
   const [s, act, pending] = useActionState(uploadSiteImageAction, undefined);
   return (
@@ -294,7 +297,12 @@ function PhotoSlot({ slot, label, current, readOnly, base }: { slot: "hero" | "p
         // eslint-disable-next-line @next/next/no-img-element
         <img src={`${base}/site-images/${current}`} alt="" className="mt-2 h-28 w-full rounded-lg object-cover" />
       ) : (
-        <p className="mt-2 grid h-28 place-items-center rounded-lg bg-mist text-xs text-ink-2">Built-in illustration</p>
+        BAND_DEFAULT[slot] ? (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img src={`${base}/images/band/${BAND_DEFAULT[slot]}-640.webp`} alt="Built-in photo" className="mt-2 h-28 w-full rounded-lg object-cover" />
+        ) : (
+          <p className="mt-2 grid h-28 place-items-center rounded-lg bg-mist text-xs text-ink-2">Built-in banner photos</p>
+        )
       )}
       {!readOnly && (
         <form action={act} className="mt-2 flex flex-col gap-2">
