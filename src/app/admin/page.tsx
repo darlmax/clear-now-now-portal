@@ -2,11 +2,14 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Icon, type IconName } from "@/components/AdminShell";
 import { AnalyticsBody } from "@/components/AnalyticsBody";
+import { Donut, expenseSlices, serviceSlices } from "@/components/ServiceMix";
+import { groupCategories } from "@/lib/expense-categories";
 import { analytics } from "@/lib/analytics";
 import { requireStaff } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { dateTime, ngn, ngnShort } from "@/lib/format";
 import { can } from "@/lib/roles";
+import { periods, profitAndLoss } from "@/lib/pnl";
 import { getConfig } from "@/lib/settings";
 import { ALL_SERVICES, SERVICE_LABEL, stageByKey, stageTitle } from "@/lib/stages";
 import type { Shipment } from "@/lib/types";
@@ -68,10 +71,15 @@ function Columns({ data, fmt, color, label }: { data: { label: string; v: number
       <div className="flex h-44 items-end gap-2 border-b border-line" role="img" aria-label={`${label}: ${data.map((d) => `${d.label} ${fmt(d.v)}`).join(", ")}`}>
         {data.map((d, i) => (
           <div key={d.label} className="group relative flex h-full flex-1 flex-col items-center justify-end">
-            <span className={`pointer-events-none absolute -top-1 z-10 rounded-md bg-navy px-1.5 py-0.5 text-[11px] font-bold whitespace-nowrap text-white ${i === data.length - 1 ? "" : "opacity-0 group-hover:opacity-100"}`}>
+            <span
+              className={`pointer-events-none absolute -top-1 z-10 rounded-md bg-navy px-1.5 py-0.5 text-[11px] font-bold whitespace-nowrap text-white ${i === data.length - 1 ? "" : "opacity-0 group-hover:opacity-100"}`}
+            >
               {fmt(d.v)}
             </span>
-            <div className="cnn-grow w-full max-w-10 rounded-t-[4px] transition group-hover:brightness-110" style={{ height: `${(d.v / max) * 78}%`, minHeight: d.v > 0 ? 3 : 0, background: color, animationDelay: `${i * 60}ms` }} />
+            <div
+              className="cnn-grow w-full max-w-10 rounded-t-[4px] transition group-hover:brightness-110"
+              style={{ height: `${(d.v / max) * 78}%`, minHeight: d.v > 0 ? 3 : 0, background: color, animationDelay: `${i * 60}ms` }}
+            />
           </div>
         ))}
       </div>
@@ -106,10 +114,10 @@ function Bars({ rows, color, empty }: { rows: { label: string; n: number; href?:
   );
 }
 
-function Attention({ items }: { items: { label: string; n: number; sub: string; href: string; tone: "danger" | "amber" }[] }) {
+function Attention({ items, narrow = false }: { items: { label: string; n: number; sub: string; href: string; tone: "danger" | "amber" }[]; narrow?: boolean }) {
   const total = items.reduce((t, i) => t + i.n, 0);
   return (
-    <section className="mt-5 rounded-2xl border border-line bg-white p-4 shadow-sm sm:p-5">
+    <section className={`${narrow ? "h-full" : "mt-5"} rounded-2xl border border-line bg-white p-4 shadow-sm sm:p-5`}>
       <div className="flex items-center gap-2">
         <span className="relative flex size-2.5">
           {total > 0 && <span className="cnn-ping absolute inline-flex size-full rounded-full bg-danger" />}
@@ -117,7 +125,7 @@ function Attention({ items }: { items: { label: string; n: number; sub: string; 
         </span>
         <h2 className="font-extrabold text-navy">{total > 0 ? "Needs attention now" : "All clear: nothing needs attention right now"}</h2>
       </div>
-      <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5">
+      <div className={`mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3 ${narrow ? "xl:grid-cols-5" : "lg:grid-cols-5"}`}>
         {items.map((i) => (
           <Link
             key={i.label}
@@ -205,50 +213,218 @@ export default async function Overview({ searchParams }: { searchParams: Promise
   const six = a.trend.slice(-6);
 
   const alerts: { tone: Tone; icon: IconName; text: string; href: string }[] = [
-    ...late.map(({ s, c }) => ({ tone: "danger" as Tone, icon: "files" as IconName, text: `${s.ref}: port day ${c!.day}, storage charges running`, href: `/admin/shipments/${s.id}` })),
-    ...soon.map(({ s, c }) => ({ tone: "amber" as Tone, icon: "files" as IconName, text: `${s.ref}: port day ${c!.day}, free days ending soon`, href: `/admin/shipments/${s.id}` })),
-    ...open.filter((s) => s.status === "issue").map((s) => ({ tone: "danger" as Tone, icon: "approvals" as IconName, text: `${s.ref}: issue raised${s.delay_reason ? `, ${s.delay_reason}` : ""}`, href: `/admin/shipments/${s.id}` })),
-    ...overdue.map((p) => ({ tone: "amber" as Tone, icon: "finance" as IconName, text: `${byId.get(p.shipment_id)?.ref ?? "A file"}: payment overdue${seeMoney ? `, ${ngn(p.amount_ngn)}` : ""}`, href: `/admin/shipments/${p.shipment_id}` })),
-    ...open.filter((s) => s.review_status === "pending").map((s) => ({ tone: "sea" as Tone, icon: "audit" as IconName, text: `${s.ref}: quote waiting for manual review`, href: `/admin/shipments/${s.id}` })),
-    ...(mine.length ? [{ tone: "sea" as Tone, icon: "approvals" as IconName, text: `${mine.length} request${mine.length > 1 ? "s" : ""} waiting for your approval`, href: "/admin/approvals" }] : []),
+    ...late.map(({ s, c }) => ({
+      tone: "danger" as Tone,
+      icon: "files" as IconName,
+      text: `${s.ref}: port day ${c!.day}, storage charges running`,
+      href: `/admin/shipments/${s.id}`,
+    })),
+    ...soon.map(({ s, c }) => ({
+      tone: "amber" as Tone,
+      icon: "files" as IconName,
+      text: `${s.ref}: port day ${c!.day}, free days ending soon`,
+      href: `/admin/shipments/${s.id}`,
+    })),
+    ...open
+      .filter((s) => s.status === "issue")
+      .map((s) => ({
+        tone: "danger" as Tone,
+        icon: "approvals" as IconName,
+        text: `${s.ref}: issue raised${s.delay_reason ? `, ${s.delay_reason}` : ""}`,
+        href: `/admin/shipments/${s.id}`,
+      })),
+    ...overdue.map((p) => ({
+      tone: "amber" as Tone,
+      icon: "finance" as IconName,
+      text: `${byId.get(p.shipment_id)?.ref ?? "A file"}: payment overdue${seeMoney ? `, ${ngn(p.amount_ngn)}` : ""}`,
+      href: `/admin/shipments/${p.shipment_id}`,
+    })),
+    ...open
+      .filter((s) => s.review_status === "pending")
+      .map((s) => ({ tone: "sea" as Tone, icon: "audit" as IconName, text: `${s.ref}: quote waiting for manual review`, href: `/admin/shipments/${s.id}` })),
+    ...(mine.length
+      ? [{ tone: "sea" as Tone, icon: "approvals" as IconName, text: `${mine.length} request${mine.length > 1 ? "s" : ""} waiting for your approval`, href: "/admin/approvals" }]
+      : []),
   ].slice(0, 8);
 
   const serviceRows = ALL_SERVICES.map((s) => ({ label: SERVICE_LABEL[s], n: open.filter((x) => x.service === s).length })).filter((r) => r.n > 0);
   const change = lastMonth && lastMonth.feeEarned > 0 ? Math.round(((thisMonth.feeEarned - lastMonth.feeEarned) / lastMonth.feeEarned) * 100) : null;
 
-  const strip = (
+  const strip = (narrow = false) => (
     <Attention
+      narrow={narrow}
       items={[
         { label: "Approvals waiting", n: mine.length, sub: "Maker-checker requests for you", href: "/admin/approvals", tone: "amber" },
-        { label: "Overdue payments", n: overdue.length, sub: seeMoney ? ngnShort(overdue.reduce((t, p) => t + p.amount_ngn, 0)) + " owed" : "Clients to chase", href: "/admin/files?f=due", tone: "danger" },
-        { label: "Port clock risk", n: late.length + soon.length, sub: `${late.length} past free days · ${soon.length} close`, href: "/admin/files?f=port", tone: late.length ? "danger" : "amber" },
-        { label: "Issues or delays", n: open.filter((s) => s.status === "issue" || !!s.delay_reason).length, sub: "Files flagged by the team", href: "/admin/files?f=issue", tone: "danger" },
-        { label: "Manual reviews", n: ships.filter((s) => s.review_status === "pending" || s.review_status === "rejected").length, sub: "Quotes to check", href: "/admin/files?f=review", tone: "amber" },
+        {
+          label: "Overdue payments",
+          n: overdue.length,
+          sub: seeMoney ? ngnShort(overdue.reduce((t, p) => t + p.amount_ngn, 0)) + " owed" : "Clients to chase",
+          href: "/admin/files?f=due",
+          tone: "danger",
+        },
+        {
+          label: "Port clock risk",
+          n: late.length + soon.length,
+          sub: `${late.length} past free days · ${soon.length} close`,
+          href: "/admin/files?f=port",
+          tone: late.length ? "danger" : "amber",
+        },
+        {
+          label: "Issues or delays",
+          n: open.filter((s) => s.status === "issue" || !!s.delay_reason).length,
+          sub: "Files flagged by the team",
+          href: "/admin/files?f=issue",
+          tone: "danger",
+        },
+        {
+          label: "Manual reviews",
+          n: ships.filter((s) => s.review_status === "pending" || s.review_status === "rejected").length,
+          sub: "Quotes to check",
+          href: "/admin/files?f=review",
+          tone: "amber",
+        },
       ]}
     />
   );
 
-  if (seeBiz)
+  if (seeBiz) {
+    const days = sp.days ?? "90";
+    const months = periods("this_month");
+    const [mixData, expenses, ps, pnl] = await Promise.all([
+      analytics({ days }, now),
+      db.list("expenses", { where: { status: "active" } }),
+      getConfig("profit_share"),
+      profitAndLoss([months.cur, months.prev]),
+    ]);
+    const [feeNow, feePrev] = pnl.statements.map((x) => x.fees);
+    const feeChange = feePrev ? Math.round(((feeNow - feePrev) / feePrev) * 100) : null;
+    const n = Number(days) || 0;
+    const period = n === 365 ? "Last 12 months" : n ? `Last ${n} days` : "All time";
+    const since = n ? new Date(now.getTime() - n * 86_400_000).toISOString().slice(0, 10) : "";
+    const groups = groupCategories(ps.categories);
+    const spent = expenses.filter((e) => e.kind === "expense" && e.spent_on >= since);
+    const byGroup = new Map<string, { group: string; index: number; amount: number }>();
+    for (const e of spent) {
+      const gi = groups.findIndex((g) => g.items.includes(e.category));
+      const name = gi >= 0 ? groups[gi].group || "Other" : "Other";
+      const cur = byGroup.get(name) ?? { group: name, index: gi, amount: 0 };
+      cur.amount += Number(e.amount_ngn);
+      byGroup.set(name, cur);
+    }
+    const spentTotal = spent.reduce((t, e) => t + Number(e.amount_ngn), 0);
+    const seeSpend = can(me.role, "pnl.view") || can(me.role, "expenses.record");
     return (
       <div className="mx-auto max-w-7xl px-4 py-6 sm:px-6">
-        {denied && <p className="mb-4 rounded-xl bg-danger/10 px-4 py-3 text-sm font-semibold text-danger">Your role doesn&apos;t include that page. Ask the owner if you need it.</p>}
+        {denied && (
+          <p className="mb-4 rounded-xl bg-danger/10 px-4 py-3 text-sm font-semibold text-danger">Your role doesn&apos;t include that page. Ask the owner if you need it.</p>
+        )}
         {head}
-        {strip}
+        <div className="mt-5 grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,25rem)]">
+          <div className="flex min-w-0 flex-col gap-4">
+            {strip(true)}
+            <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
+              <Kpi
+                href="/admin/files"
+                icon="files"
+                tone="navy"
+                label="Open files"
+                value={String(open.length)}
+                sub={`${open.filter((s) => s.status === "issue").length} with an issue`}
+              />
+              <Kpi
+                href="/admin/files?f=due"
+                icon="finance"
+                tone="amber"
+                label="Payments due"
+                value={ngnShort(dueTotal)}
+                sub={`${payments.length} bills · ${overdue.length} overdue`}
+              />
+              <Kpi
+                href="/admin/finance/pnl"
+                icon="analytics"
+                tone="green"
+                label="Fee received this month"
+                value={ngnShort(feeNow)}
+                sub={feeChange === null ? `So far in ${months.cur.label}` : `${feeChange >= 0 ? "▲" : "▼"} ${Math.abs(feeChange)}% on ${months.prev.label}`}
+              />
+              <Kpi
+                href="/admin/files?f=port"
+                icon="cargo"
+                tone={late.length ? "danger" : "sea"}
+                label="At the port"
+                value={String(portFiles.length)}
+                sub={late.length || soon.length ? `${late.length} past free days · ${soon.length} close` : "None near the free-day limit"}
+              />
+            </div>
+            <Panel title="Look at these first" action={<span className="rounded-full bg-mist px-2 py-0.5 text-xs font-bold text-ink-2">{alerts.length}</span>}>
+              {alerts.length === 0 ? (
+                <p className="py-6 text-center text-sm text-ink-2">All clear. Nothing needs attention right now.</p>
+              ) : (
+                <ul className="grid gap-1 sm:grid-cols-2">
+                  {alerts.map((al, i) => (
+                    <li key={i}>
+                      <Link href={al.href} className="flex items-center gap-3 rounded-xl p-2 text-sm hover:bg-mist">
+                        <span className={`grid size-8 shrink-0 place-items-center rounded-lg ${TONE[al.tone]}`}>
+                          <Icon name={al.icon} className="size-4" />
+                        </span>
+                        <span className="min-w-0 flex-1">{al.text}</span>
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </Panel>
+          </div>
+          <aside className="flex min-w-0 flex-col gap-4" aria-label="Services and spending">
+            <Donut
+              title="Most used services"
+              period={period}
+              slices={serviceSlices(mixData.byService)}
+              centre={String(mixData.byService.reduce((t, r) => t + r.bookings, 0))}
+              unit={(v) => String(v)}
+              note="Bookings by service, with our fee earned on each."
+              more="/admin/analytics"
+              empty="No bookings in this period yet."
+            />
+            {seeSpend && (
+              <Donut
+                title="Where we spend money"
+                period={period}
+                slices={expenseSlices([...byGroup.values()])}
+                centre={ngnShort(spentTotal)}
+                unit={ngnShort}
+                note="Running costs by group. Client duty and freight are not included."
+                more={`/admin/finance/reports?r=expenses&p=custom&from=${since || "2020-01-01"}&to=${now.toISOString().slice(0, 10)}`}
+                empty="No expenses recorded in this period."
+              />
+            )}
+          </aside>
+        </div>
         <div className="mt-6">
           <AnalyticsBody sp={sp} embedded />
         </div>
       </div>
     );
+  }
 
   return (
     <div className="mx-auto max-w-7xl px-4 py-6 sm:px-6">
-      {denied && <p className="mb-4 rounded-xl bg-danger/10 px-4 py-3 text-sm font-semibold text-danger">Your role doesn&apos;t include that page. Ask the owner if you need it.</p>}
+      {denied && (
+        <p className="mb-4 rounded-xl bg-danger/10 px-4 py-3 text-sm font-semibold text-danger">Your role doesn&apos;t include that page. Ask the owner if you need it.</p>
+      )}
       {head}
-      {strip}
+      {strip()}
 
       <div className={`mt-6 grid grid-cols-2 gap-3 sm:gap-4 ${seeMoney ? "lg:grid-cols-5" : "lg:grid-cols-4"}`}>
         <Kpi href="/admin/files" icon="files" tone="navy" label="Open files" value={String(open.length)} sub={`${open.filter((s) => s.status === "issue").length} with an issue`} />
-        <Kpi href="/admin/files?f=due" icon="finance" tone="amber" label="Payments due" value={String(payments.length)} sub={seeMoney ? `${ngnShort(dueTotal)} · ${overdue.length} overdue` : `${overdue.length} overdue`} />
+        <Kpi
+          href="/admin/files?f=due"
+          icon="finance"
+          tone="amber"
+          label="Payments due"
+          value={String(payments.length)}
+          sub={seeMoney ? `${ngnShort(dueTotal)} · ${overdue.length} overdue` : `${overdue.length} overdue`}
+        />
         {seeMoney && (
           <Kpi
             href="/admin/analytics"
@@ -259,8 +435,23 @@ export default async function Overview({ searchParams }: { searchParams: Promise
             sub={change === null ? `Cash in ${ngnShort(thisMonth?.cashIn ?? 0)}` : `${change >= 0 ? "▲" : "▼"} ${Math.abs(change)}% on last month`}
           />
         )}
-        <Kpi href="/admin/files?f=port" icon="cargo" tone={late.length ? "danger" : "sea"} label="At the port" value={String(portFiles.length)} sub={late.length || soon.length ? `${late.length} past free days · ${soon.length} close` : "None near the free-day limit"} />
-        <Kpi href="/admin/approvals" icon="approvals" tone="sea" label="Approvals" value={String(mine.length)} sub={mine.length ? "Waiting for you" : "Nothing waiting"} className={seeMoney ? "col-span-2 lg:col-span-1" : ""} />
+        <Kpi
+          href="/admin/files?f=port"
+          icon="cargo"
+          tone={late.length ? "danger" : "sea"}
+          label="At the port"
+          value={String(portFiles.length)}
+          sub={late.length || soon.length ? `${late.length} past free days · ${soon.length} close` : "None near the free-day limit"}
+        />
+        <Kpi
+          href="/admin/approvals"
+          icon="approvals"
+          tone="sea"
+          label="Approvals"
+          value={String(mine.length)}
+          sub={mine.length ? "Waiting for you" : "Nothing waiting"}
+          className={seeMoney ? "col-span-2 lg:col-span-1" : ""}
+        />
       </div>
 
       <div className="mt-4 grid gap-4 lg:grid-cols-3">
@@ -330,7 +521,9 @@ export default async function Overview({ searchParams }: { searchParams: Promise
                 const s = byId.get(e.shipment_id);
                 return (
                   <li key={e.id} className="relative">
-                    <span className={`absolute top-1.5 -left-[21px] size-2.5 rounded-full ring-2 ring-white ${e.kind === "issue" || e.kind === "delay" ? "bg-danger" : e.kind === "completed" ? "bg-green" : "bg-sea"}`} />
+                    <span
+                      className={`absolute top-1.5 -left-[21px] size-2.5 rounded-full ring-2 ring-white ${e.kind === "issue" || e.kind === "delay" ? "bg-danger" : e.kind === "completed" ? "bg-green" : "bg-sea"}`}
+                    />
                     <p>
                       {s ? (
                         <Link href={`/admin/shipments/${s.id}`} className="font-bold text-sea hover:underline">
@@ -339,7 +532,8 @@ export default async function Overview({ searchParams }: { searchParams: Promise
                       ) : (
                         "A file"
                       )}{" "}
-                      {e.kind === "completed" ? "reached" : e.kind === "issue" ? "issue at" : e.kind === "delay" ? "delay at" : "update at"} {s ? stageTitle(s.service, e.stage) : `stage ${e.stage}`}
+                      {e.kind === "completed" ? "reached" : e.kind === "issue" ? "issue at" : e.kind === "delay" ? "delay at" : "update at"}{" "}
+                      {s ? stageTitle(s.service, e.stage) : `stage ${e.stage}`}
                     </p>
                     <p className="text-xs text-ink-2">
                       {e.actor_name} · {dateTime(e.created_at)}
