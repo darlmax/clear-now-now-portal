@@ -71,7 +71,12 @@ export type ConfigShape = {
   quote_text: QuoteText;
   pages: PagesText;
   messages: MessagesText;
+  /** Finance > Profit & loss: what is set aside for tax, what stays in the business, and each partner's share of the rest. */
+  profit_share: ProfitShare;
 };
+export type Partner = { name: string; pct: number; note: string };
+export type ProfitShare = { tax_pct: number; retain_pct: number; partners: Partner[]; categories: string[] };
+export const EXPENSE_CATEGORIES = ["Rent and office", "Salaries and staff", "Data, phone and internet", "Transport and fuel", "Marketing", "Bank and Paystack charges", "Software and hosting", "Professional fees (legal, accounting)", "Licences and permits", "Repairs and equipment", "Other"];
 export type Testimonial = { name: string; detail: string; quote: string };
 
 const THIRD = "Third-party costs (duty, freight, terminal, shipping line) are passed through at cost with receipts; they are not our fee.";
@@ -152,6 +157,15 @@ export const CONFIG_DEFAULTS: ConfigShape = {
   quote_text: QUOTE_DEFAULT,
   pages: PAGES_DEFAULT,
   messages: MESSAGES_DEFAULT,
+  profit_share: {
+    tax_pct: 0,
+    retain_pct: 40,
+    partners: [
+      { name: "Partner 1 [to confirm]", pct: 50, note: "" },
+      { name: "Partner 2 [to confirm]", pct: 50, note: "" },
+    ],
+    categories: EXPENSE_CATEGORIES,
+  },
 };
 
 export const getConfig = cache(async <K extends keyof ConfigShape>(key: K): Promise<ConfigShape[K]> => {

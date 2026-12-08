@@ -30,6 +30,9 @@ export const PERMS = {
   "rates.approve": "Approve rate and exchange-rate changes",
   "finance.view": "See the finance dashboard",
   "finance.export": "Download finance spreadsheets",
+  "pnl.view": "See the profit and loss report and profit share",
+  "expenses.record": "Record running costs and other income",
+  "profitshare.manage": "Set what stays in the business and each partner's share",
   "analytics.view": "See the business analytics dashboard",
   "analytics.export": "Download analytics spreadsheets",
   "cargo.manage": "Handle container cargo enquiries",
@@ -56,6 +59,7 @@ export const MODULES: { key: string; label: string; perms: [Perm, Level][] }[] =
   { key: "money", label: "Bills, payments and refunds", perms: [["bills.raise", "act"], ["costs.record", "act"], ["payments.confirm", "act"], ["refunds.request", "act"], ["approvals.finance", "approve"]] },
   { key: "rates", label: "Rates and exchange rates", perms: [["rates.view", "view"], ["rates.propose", "act"], ["rates.approve", "approve"]] },
   { key: "finance", label: "Finance dashboard", perms: [["finance.view", "view"], ["finance.export", "export"]] },
+  { key: "pnl", label: "Profit and loss", perms: [["pnl.view", "view"], ["expenses.record", "act"], ["profitshare.manage", "manage"]] },
   { key: "analytics", label: "Business analytics", perms: [["analytics.view", "view"], ["analytics.export", "export"]] },
   { key: "cargo", label: "Container cargo enquiries", perms: [["cargo.manage", "act"]] },
   { key: "audit", label: "Audit log", perms: [["audit.view", "view"], ["audit.export", "export"]] },
@@ -70,7 +74,7 @@ export const DEFAULT_MATRIX: Record<StaffRole, Perm[]> = {
   owner: ALL_PERMS,
   finance: [
     "shipments.view", "messages.client", "notes.internal", "bills.raise", "costs.record", "payments.confirm", "refunds.request",
-    "approvals.finance", "rates.view", "rates.propose", "rates.approve", "finance.view", "finance.export", "analytics.view", "analytics.export", "audit.view", "audit.export",
+    "approvals.finance", "rates.view", "rates.propose", "rates.approve", "finance.view", "finance.export", "pnl.view", "expenses.record", "analytics.view", "analytics.export", "audit.view", "audit.export",
   ],
   operations: [
     "shipments.view", "shipments.assign", "stages.complete", "stages.correct", "stages.override", "updates.post", "messages.client", "notes.internal", "firmquote.send",

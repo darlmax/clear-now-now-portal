@@ -176,7 +176,34 @@ export function seedData(): Partial<{ [K in TableName]: Tables[K][] }> {
   const staffCreds: Credential[] = DEMO_STAFF.map(([role, email]) => ({ id: role === "owner" ? ownerId : `user-${role}`, email, hash: hashPassword(DEMO_STAFF_PASSWORD), mfa_secret: null, mfa_enabled: false, disabled: false, created_at: day(-60) }));
   const staffProfiles: Profile[] = DEMO_STAFF.map(([role, email, name]) => ({ id: role === "owner" ? ownerId : `user-${role}`, email, full_name: name, phone: "+2348000000000", role, account_type: "individual", whatsapp_opt_in: false, active: true, email_verified_at: day(-60), created_at: day(-60) }));
 
+  const exp = (n: number, category: string, description: string, amount_ngn: number, kind: "expense" | "income" = "expense") => ({
+    id: `exp-${n}-${category.slice(0, 6).replace(/\W/g, "")}`,
+    kind,
+    spent_on: day(n).slice(0, 10),
+    category,
+    description,
+    amount_ngn,
+    reference: "",
+    receipt_path: null,
+    status: "active" as const,
+    void_reason: null,
+    voided_by: null,
+    voided_at: null,
+    created_by: "user-finance",
+    created_at: day(n),
+  });
+  const expenses = [
+    exp(-2, "Data, phone and internet", "Office internet and staff data bundles", 25000),
+    exp(-3, "Transport and fuel", "Fuel for port runs to PTML and Tin Can", 30000),
+    exp(-4, "Software and hosting", "Hosting, domain and SMS credit", 15000),
+    exp(-5, "Bank and Paystack charges", "Paystack and bank transfer charges", 5000),
+    exp(-6, "Commission", "Marine insurer referral commission", 40000, "income"),
+    exp(-33, "Data, phone and internet", "Office internet and staff data bundles", 25000),
+    exp(-35, "Transport and fuel", "Fuel for port runs", 20000),
+    exp(-38, "Marketing", "Instagram and WhatsApp adverts", 30000),
+  ];
   return {
+    expenses,
     credentials: [...staffCreds, { id: custId, email: DEMO_CUSTOMER.email, hash: hashPassword(DEMO_CUSTOMER.password), mfa_secret: null, mfa_enabled: false, disabled: false, created_at: day(-46) }],
     profiles: [...staffProfiles, { id: custId, email: DEMO_CUSTOMER.email, full_name: "Ada Okafor", phone: "+2348031234567", role: "customer", account_type: "individual", whatsapp_opt_in: true, active: true, email_verified_at: day(-46), created_at: day(-46) }],
     quotes: [quote, quote2],

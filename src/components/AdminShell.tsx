@@ -13,6 +13,7 @@ const P: Record<string, string> = {
   approvals: "M9 12l2 2 4-4M12 3l7 3v6c0 4.5-3 7.5-7 9-4-1.5-7-4.5-7-9V6z",
   analytics: "M4 20V10m6 10V4m6 16v-7m4 7H3",
   finance: "M3 7h18v12H3zM3 11h18M7 15h3",
+  pnl: "M4 19h16M6 15l4-4 3 3 5-6m0 0h-4m4 0v4",
   rates: "M4 8h12l-3-3m3 11H4l3 3M20 8v8",
   cargo: "M3 8l9-5 9 5v8l-9 5-9-5zm0 0l9 5 9-5m-9 5v8",
   users: "M16 19v-1a4 4 0 0 0-4-4H7a4 4 0 0 0-4 4v1M9.5 10a3 3 0 1 0 0-6 3 3 0 0 0 0 6M21 19v-1a4 4 0 0 0-3-3.9M16 4.1a3 3 0 0 1 0 5.8",

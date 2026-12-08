@@ -30,7 +30,7 @@ export interface Db {
 export const TABLES = Object.keys(TABLE_DEFS) as TableName[];
 
 /** Financial and audit history: nothing in the portal may delete these rows. */
-const NO_DELETE = new Set<string>(["audit_log", "payments", "refunds", "payment_events", "approvals", "cost_actuals", "fx_rates", "stage_events"]);
+const NO_DELETE = new Set<string>(["audit_log", "payments", "refunds", "payment_events", "approvals", "cost_actuals", "fx_rates", "stage_events", "expenses"]);
 
 /* ---------------- MySQL / MariaDB (the host's database) ---------------- */
 

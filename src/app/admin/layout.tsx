@@ -20,6 +20,7 @@ const GROUPS: [string, Item[]][] = [
     [
       ["/admin/analytics", "Analytics", "analytics.view", "analytics"],
       ["/admin/finance", "Finance", "finance.view", "finance"],
+      ["/admin/pnl", "Profit & loss", "pnl.view", "pnl"],
       ["/admin/rates", "Rates & FX", "rates.view", "rates"],
     ],
   ],

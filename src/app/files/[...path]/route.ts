@@ -31,6 +31,13 @@ export async function GET(req: Request, { params }: { params: Promise<{ path: st
   if (!checkLink(key, url.searchParams.get("e"), url.searchParams.get("s")))
     return new NextResponse("This link has expired. Go back and open the file again.", { status: 410 });
   if (parts[0] !== "shipments" || parts.length < 3) return notFound();
+  if (parts[1] === "expenses") {
+    // Receipts for running costs: staff who see the profit and loss report or record costs only.
+    if (!(can(user.role, "pnl.view") || can(user.role, "expenses.record"))) return notFound();
+    const bytes = readUpload(key);
+    if (!bytes) return notFound();
+    return new NextResponse(new Uint8Array(bytes), { headers: { "Content-Type": TYPES[path.extname(key).toLowerCase()] ?? "application/octet-stream", "Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff" } });
+  }
   if (parts[1] === "rates") {
     // Evidence behind a rate change: staff who propose or approve rates only.
     if (!(can(user.role, "rates.propose") || can(user.role, "rates.approve"))) return notFound();
