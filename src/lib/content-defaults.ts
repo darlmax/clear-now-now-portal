@@ -54,7 +54,7 @@ export type HomepageText = {
   reviews_heading: string;
   cta_heading: string;
   cta_text: string;
-  /** Uploaded photos (Staff > Wording > Homepage photos). Empty = built-in illustration. */
+  /** Uploaded photos (Staff > Wording > Homepage photos). Empty = built-in photo. */
   images: { hero: string; port: string; vessel: string; car: string };
 };
 

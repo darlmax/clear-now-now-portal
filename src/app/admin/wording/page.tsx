@@ -56,7 +56,7 @@ export default async function WordingPage() {
       <Section id="home" title="Homepage" note="Headline, buttons, service tiles, service cards and promises. The stage list on the homepage comes from the Full service stages below.">
         <HomepageEditor value={home} defaults={HOMEPAGE_DEFAULT} readOnly={ro} />
       </Section>
-      <Section id="photos" title="Homepage photos" note="JPG, PNG or WebP under 4 MB. Use photos you own or have a licence for. Without a banner photo the animated port illustration shows; without the other three, the built-in drawings show.">
+      <Section id="photos" title="Homepage photos" note="JPG, PNG or WebP under 4 MB. Use photos you own or have a licence for. Without an uploaded banner photo, the built-in banner photos (and the list under Homepage > Banner photos) show; without the other three, the built-in photos shown here are used.">
         <PhotosEditor images={home.images} readOnly={ro} base={BASE_PATH} />
       </Section>
       <Section id="stages" title="Services, stages, payments and documents" note="Names and explanations clients see in their file, on quotes, receipts and the agreement.">
