@@ -290,6 +290,7 @@ export const MESSAGES_DEFAULT: MessagesText = {
     extra_review: { subject: "Please review an extra charge", text: "{ref}: we need your approval for an extra charge of {amount} ({label}). Reason: {reason}. Please review it in your portal." },
     refund_sent: { subject: "Refund sent", text: "{ref}: we have refunded {amount} ({reason}). Bank reference {reference}." },
     port_warning: { subject: "Port charges warning", text: "{ref}: {detail}. Please settle anything outstanding so we can release your shipment before more charges build up." },
+    doc_rejected: { subject: "Please upload a new copy", text: "{ref}: we couldn't accept your {doc}. {reason} Please upload a new copy in the portal." },
     docs_needed: { subject: "Documents still needed", text: "{ref}: we still need {docs}. Upload them in the portal so we can keep your shipment moving." },
   },
 };
@@ -313,6 +314,7 @@ export const MESSAGE_HELP: Record<string, string> = {
   extra_review: "Extra that needs the client's approval. {ref} {label} {amount} {reason}",
   refund_sent: "Refund paid. {ref} {amount} {reason} {reference}",
   port_warning: "Before storage or demurrage starts, then daily. {ref} {detail}",
+  doc_rejected: "A document was not accepted. {ref} {doc} {reason}",
   docs_needed: "Missing documents reminder. {ref} {docs}",
 };
 

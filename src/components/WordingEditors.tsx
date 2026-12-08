@@ -347,7 +347,7 @@ export function ContentEditor({
   serviceLabels: Record<Service, string>;
   stages: Record<Service, StageRow[]>;
   pay: Record<Service, Record<PayStage, PayRow>>;
-  docs: { ship: DocRow[]; clear: DocRow[] };
+  docs: { ship: DocRow[]; clear: DocRow[]; cargo: DocRow[] };
   readOnly: boolean;
 }) {
   const [v, setV] = useState<ContentOverrides>(value);
@@ -407,9 +407,9 @@ export function ContentEditor({
           ))}
         </div>
       </div>
-      {(["ship", "clear"] as const).map((list) => (
+      {(["ship", "clear", "cargo"] as const).map((list) => (
         <div key={list}>
-          <h3 className="mb-2 font-extrabold">{list === "ship" ? "Documents asked for when we ship" : "Documents asked for clearing only"}</h3>
+          <h3 className="mb-2 font-extrabold">{list === "ship" ? "Documents asked for when we ship a vehicle" : list === "clear" ? "Documents asked for clearing a vehicle" : "Documents asked for containers and general cargo"}</h3>
           <div className="flex flex-col gap-2">
             {docs[list].map((d) => {
               const o = v.docs?.[d.okey] ?? {};

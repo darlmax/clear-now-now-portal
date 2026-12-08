@@ -202,6 +202,20 @@ const CLEAR_DOCS: DocDef[] = [
   { kind: "form_m", label: "Form M approval (if already registered)", required: false, sensitive: false },
   { kind: "title", label: "Title or export certificate", required: false, sensitive: false },
 ];
+/** Containers and general cargo. Used for cargo files; editable in Staff > Wording like the others. */
+const CARGO_DOCS: DocDef[] = [
+  { kind: "id", label: "Valid ID of the importer", required: true, sensitive: true },
+  { kind: "tin", label: "Tax ID (TIN) of the importer", required: true, sensitive: true },
+  { kind: "invoice", label: "Commercial invoice", required: true, sensitive: false },
+  { kind: "packing", label: "Packing list", required: true, sensitive: false },
+  { kind: "bl", label: "Bill of lading (original or telex release)", required: true, sensitive: false },
+  { kind: "form_m", label: "Form M approval (if already registered)", required: false, sensitive: false },
+  { kind: "permits", label: "SONCAP, NAFDAC or other permits the goods need", required: false, sensitive: false },
+];
+export const cargoDocChecklist = (): DocDef[] => {
+  const o = contentOverrides().docs;
+  return o ? CARGO_DOCS.map((d) => pickSet(d, o[`cargo:${d.kind}`] as Partial<DocDef> | undefined)) : CARGO_DOCS;
+};
 export const docChecklist = (service: Service): DocDef[] => {
   const o = contentOverrides().docs;
   const clear = isClearing(service);
@@ -209,7 +223,11 @@ export const docChecklist = (service: Service): DocDef[] => {
   return o ? list.map((d) => pickSet(d, o[(clear ? "clear:" : "") + d.kind] as Partial<DocDef> | undefined)) : list;
 };
 /** Both checklists with their override keys, for the Wording editor. */
-export const DOC_LISTS = { ship: SHIP_DOCS.map((d) => ({ ...d, okey: d.kind })), clear: CLEAR_DOCS.map((d) => ({ ...d, okey: `clear:${d.kind}` })) };
+export const DOC_LISTS = {
+  ship: SHIP_DOCS.map((d) => ({ ...d, okey: d.kind })),
+  clear: CLEAR_DOCS.map((d) => ({ ...d, okey: `clear:${d.kind}` })),
+  cargo: CARGO_DOCS.map((d) => ({ ...d, okey: `cargo:${d.kind}` })),
+};
 /** Older code paths. */
 export const DOC_CHECKLIST = SHIP_DOCS;
 export const SENSITIVE_KINDS = new Set(["id", "tin"]);

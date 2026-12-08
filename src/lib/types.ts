@@ -269,6 +269,11 @@ export type DocumentRow = {
   /** Set when the file was removed under the retention rule; the record stays. */
   purged_at: string | null;
   created_at: string;
+  /** Staff check of this file: pending until our licensed agent marks it checked or rejected (with the reason). */
+  review_status: "pending" | "checked" | "rejected";
+  review_reason: string | null;
+  reviewed_by: string | null;
+  reviewed_at: string | null;
 };
 
 export type RateSetting = {
