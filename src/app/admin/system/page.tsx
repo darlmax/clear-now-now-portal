@@ -5,7 +5,7 @@ import {
   ALERT_EMAIL,
   APP_ENV,
   IS_PRODUCTION,
-  REQUIRE_STAFF_MFA,
+  STAFF_MFA_MODE,
   SIMULATE_PAYMENTS,
   ADMIN_EMAIL,
   CRON_SECRET,
@@ -49,7 +49,7 @@ export default async function SystemPage() {
     },
     { name: "File encryption", state: key.ok ? "ok" : IS_PRODUCTION ? "error" : "fallback", detail: key.detail, fix: key.ok ? "Keep a copy of FILE_ENCRYPTION_KEY in the password manager: without it, uploaded files can't be read." : "Set FILE_ENCRYPTION_KEY (64 hex characters) and keep a copy offline." },
     { name: "Virus scanning", state: scan.ok ? "ok" : "fallback", detail: scan.detail, fix: scan.ok ? undefined : "Ask the host whether ClamAV is installed and set CLAMSCAN_PATH." },
-    { name: "Staff MFA", state: REQUIRE_STAFF_MFA ? "ok" : IS_PRODUCTION ? "error" : "fallback", detail: REQUIRE_STAFF_MFA ? "Every staff sign-in needs an authenticator code." : "Off on this test site (REQUIRE_STAFF_MFA=no)." },
+    { name: "Staff MFA", state: STAFF_MFA_MODE === "required" ? "ok" : IS_PRODUCTION ? "error" : "fallback", detail: STAFF_MFA_MODE === "required" ? "Every staff sign-in needs an authenticator code." : STAFF_MFA_MODE === "optional" ? "Optional: only staff who set up an authenticator app are asked for a code (REQUIRE_STAFF_MFA=optional). Set yes before launch." : "Off: staff sign in with email and password only (REQUIRE_STAFF_MFA=no). Set yes before launch." },
     { name: "Error alerts", state: ALERT_EMAIL || STAFF_EMAIL ? "ok" : "fallback", detail: ALERT_EMAIL || STAFF_EMAIL ? `Errors and failed jobs email ${ALERT_EMAIL || STAFF_EMAIL}` : "No ALERT_EMAIL: errors are only in the server log." },
     {
       name: "Database",

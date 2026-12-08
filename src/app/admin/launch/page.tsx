@@ -1,7 +1,7 @@
 import { signOffAction } from "@/app/actions/settings";
 import { ActionForm } from "@/components/AdminControls";
 import { requirePerm } from "@/lib/auth";
-import { CRON_SECRET, DB_MODE, IS_PRODUCTION, PAYSTACK_SECRET_KEY, PAYSTACK_TEST, PAYSTACK_WEBHOOK_SECRET, SITE_URL } from "@/lib/config";
+import { CRON_SECRET, DB_MODE, IS_PRODUCTION, PAYSTACK_SECRET_KEY, PAYSTACK_TEST, PAYSTACK_WEBHOOK_SECRET, SITE_URL, STAFF_MFA_MODE } from "@/lib/config";
 import { keyStatus } from "@/lib/crypto";
 import { db } from "@/lib/db";
 import { dateTime } from "@/lib/format";
@@ -56,6 +56,7 @@ export default async function LaunchPage() {
     { area: "Trust", name: "Insurance details from the insurer", ok: insuranceTbc.length === 0, detail: insuranceTbc.join(", ") || "Complete" },
     { area: "Legal", name: "Refund, cancellation, savings, extra-charge, FX and complaints policies final", ok: policyTbc.length === 0, detail: policyTbc.join(", ") || "Complete" },
     { area: "People", name: "Every staff member has their own login with MFA", ok: noMfa.length === 0, detail: noMfa.length ? `Not set up: ${noMfa.map((p) => p.full_name).join(", ")}` : `${staff.length} staff` },
+    { area: "Security", name: "Staff authenticator step switched on (REQUIRE_STAFF_MFA=yes)", ok: STAFF_MFA_MODE === "required", detail: STAFF_MFA_MODE === "required" ? "Required for every staff sign-in" : STAFF_MFA_MODE === "optional" ? "Optional at the moment" : "Off at the moment: email and password only" },
     { area: "People", name: "At least two people can approve payments (maker-checker)", ok: approvers.length >= 2, detail: `${approvers.length} can approve payments, ${rateApprovers.length} can approve rates` },
     { area: "Security", name: "Production mode on", ok: IS_PRODUCTION, detail: IS_PRODUCTION ? "APP_ENV=production" : "Test site" },
     { area: "Security", name: "File encryption key set", ok: keyStatus().ok, detail: keyStatus().detail },

@@ -2,7 +2,7 @@ import path from "node:path";
 import { NextResponse } from "next/server";
 import { audit } from "@/lib/audit";
 import { getUser } from "@/lib/auth";
-import { BASE_PATH, REQUIRE_STAFF_MFA } from "@/lib/config";
+import { BASE_PATH, staffMfaNeeded } from "@/lib/config";
 import { db } from "@/lib/db";
 import { can, isStaff } from "@/lib/roles";
 import { SENSITIVE_KINDS } from "@/lib/stages";
@@ -49,7 +49,7 @@ export async function GET(req: Request, { params }: { params: Promise<{ path: st
   const staff = isStaff(user.role);
   if (!ship || (!staff && ship.user_id !== user.id)) return notFound();
   if (staff && !can(user.role, "shipments.view")) return notFound();
-  if (staff && (REQUIRE_STAFF_MFA || user.mfa_enabled) && !user.mfa_ok) return notFound();
+  if (staff && staffMfaNeeded(user.mfa_enabled) && !user.mfa_ok) return notFound();
 
   const doc = (await db.list("documents", { where: { shipment_id: ship.id } })).find((d) => d.path === key);
   const sensitive = !!doc && SENSITIVE_KINDS.has(doc.kind);

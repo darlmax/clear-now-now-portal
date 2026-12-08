@@ -83,7 +83,7 @@ The portal sends booking updates, payment receipts and password-reset links from
    | Name | Value |
    |---|---|
    | `SEED_DEMO_DATA` | `yes` adds a sample client (`ada@example.com` / `demo1234`) with two files, and one staff login per role (`admin@`, `finance@`, `ops@`, `agent@`, `support@clearnownow.test`, all `admin1234`) |
-   | `REQUIRE_STAFF_MFA` | `no` lets staff sign in without an authenticator app while you test. Leave it out to require it (always required in production). |
+   | `REQUIRE_STAFF_MFA` | `no` = staff sign in with email and password only, no QR code or 6-digit code (even staff who set one up). `optional` = only staff who set up an app are asked. `yes` or left out = required. Set `yes` before the public launch. |
    | `SUPPORT_WHATSAPP` | the WhatsApp number clients can chat with, e.g. `2348031234567` |
    | `STAFF_EMAIL` | the inbox for staff alerts (new bookings, uploads, messages, payments). Leave it out to send alerts to every staff login. |
 

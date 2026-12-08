@@ -2,6 +2,7 @@ import { redirect } from "next/navigation";
 import { MfaCodeForm } from "@/components/MfaForms";
 import { requireUser } from "@/lib/auth";
 import { isStaff } from "@/lib/roles";
+import { staffMfaNeeded } from "@/lib/config";
 
 export const metadata = { title: "Sign-in code" };
 
@@ -11,6 +12,7 @@ export default async function MfaPage({ searchParams }: { searchParams: Promise<
   const { next } = await searchParams;
   const u = await requireUser("/mfa");
   if (!isStaff(u.role)) redirect("/dashboard");
+  if (!staffMfaNeeded(u.mfa_enabled)) redirect(safe(next));
   if (!u.mfa_enabled) redirect(`/mfa/setup?next=${encodeURIComponent(safe(next))}`);
   if (u.mfa_ok) redirect(safe(next));
   return (

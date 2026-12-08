@@ -33,8 +33,25 @@ export const STORAGE_DIR = path.resolve(/*turbopackIgnore: true*/ env("STORAGE_D
 export const ADMIN_EMAIL = env("ADMIN_EMAIL").toLowerCase();
 export const ADMIN_PASSWORD = env("ADMIN_PASSWORD");
 export const SEED_DEMO_DATA = !IS_PRODUCTION && /^(1|yes|true)$/i.test(env("SEED_DEMO_DATA", DEMO_MODE ? "yes" : "no"));
-/** Staff must sign in with an authenticator-app code. On by default; only a local demo may turn it off. */
-export const REQUIRE_STAFF_MFA = IS_PRODUCTION || !/^(0|no|false)$/i.test(env("REQUIRE_STAFF_MFA", DEMO_MODE ? "no" : "yes"));
+/**
+ * Staff authenticator-app step (the QR code / 6-digit code), set by REQUIRE_STAFF_MFA:
+ *  - "yes" (default): every staff sign-in needs a code; staff without an app are sent to set one up.
+ *  - "optional": only staff who already set up an app are asked; nobody is made to set one up.
+ *  - "no": never asked, not even staff who set one up. Sign-in is email and password only.
+ * Turned off, it shows as a red item in Staff > System check and Launch readiness, because the
+ * owner's review asks for staff MFA before launch. Switch it back on by setting "yes".
+ */
+export const STAFF_MFA_MODE: "required" | "optional" | "off" = (() => {
+  const v = env("REQUIRE_STAFF_MFA", DEMO_MODE ? "no" : "yes").toLowerCase();
+  if (/^(0|no|false|off)$/.test(v)) return "off";
+  if (/^optional$/.test(v)) return "optional";
+  return "required";
+})();
+/** True when every staff sign-in must pass an authenticator code. */
+export const REQUIRE_STAFF_MFA = STAFF_MFA_MODE === "required";
+/** Whether this staff member must enter an authenticator code, given whether they have set one up. */
+export const staffMfaNeeded = (mfaEnabled: boolean | null | undefined) =>
+  STAFF_MFA_MODE === "required" || (STAFF_MFA_MODE === "optional" && !!mfaEnabled);
 
 /* ---------- Documents ---------- */
 /** 64 hex characters (32 bytes). Encrypts uploaded files at rest. Required in production. */

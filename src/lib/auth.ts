@@ -4,7 +4,7 @@ import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { cache } from "react";
 import { audit } from "./audit";
-import { BASE_PATH, REQUIRE_STAFF_MFA, SITE_URL } from "./config";
+import { BASE_PATH, SITE_URL, staffMfaNeeded } from "./config";
 import { syncContent } from "./settings";
 import { decryptText } from "./crypto";
 import { db, nowIso, uid } from "./db";
@@ -53,7 +53,7 @@ export async function requireUser(next = "/dashboard") {
 export async function requireStaff(next = "/admin") {
   const u = await requireUser(next);
   if (!isStaff(u.role)) redirect("/dashboard");
-  if (REQUIRE_STAFF_MFA || u.mfa_enabled) {
+  if (staffMfaNeeded(u.mfa_enabled)) {
     if (!u.mfa_enabled) redirect(`/mfa/setup?next=${encodeURIComponent(next)}`);
     if (!u.mfa_ok) redirect(`/mfa?next=${encodeURIComponent(next)}`);
   }
@@ -113,7 +113,7 @@ export async function signIn(email: string, password: string): Promise<{ error?:
   const staff = isStaff(p.role);
   await startSession(cred.id, staff, !staff || !cred.mfa_enabled ? !staff : false);
   if (staff) await audit(p, "auth.sign_in", "user", p.id, { after: { mfa_required: cred.mfa_enabled } });
-  return { mfa: staff && (cred.mfa_enabled || REQUIRE_STAFF_MFA) };
+  return { mfa: staff && staffMfaNeeded(cred.mfa_enabled) };
 }
 
 /** Second step for staff: the 6-digit code from their authenticator app. */
@@ -226,6 +226,6 @@ export async function resetPassword(token: string, password: string): Promise<{ 
 export async function staffForRoute(perm: Perm): Promise<Me | null> {
   const u = await getUser();
   if (!u || !can(u.role, perm)) return null;
-  if ((REQUIRE_STAFF_MFA || u.mfa_enabled) && !u.mfa_ok) return null;
+  if (staffMfaNeeded(u.mfa_enabled) && !u.mfa_ok) return null;
   return u;
 }
