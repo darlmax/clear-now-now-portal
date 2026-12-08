@@ -41,7 +41,7 @@ export function whatsNext(s: Shipment, b: Pick<ShipmentBundle, "payments" | "doc
   const due = b.payments.filter((p) => p.status === "due");
   if (due.length) {
     const first = due.sort((a, c) => (a.due_at < c.due_at ? -1 : 1))[0];
-    return { title: `Pay ${first.label}`, party: "You", detail: `Due by ${new Date(first.due_at).toLocaleDateString("en-GB", { day: "numeric", month: "short" })}. Paying on time keeps your car moving and avoids port storage.`, amount: due.reduce((a, p) => a + p.amount_ngn, 0), eta: first.due_at, urgent: new Date(first.due_at) < new Date() };
+    return { title: `Pay ${first.label}`, party: "You", detail: `Due by ${new Date(first.due_at).toLocaleDateString("en-GB", { day: "numeric", month: "short" })}. Paying on time keeps your shipment moving and avoids port storage.`, amount: due.reduce((a, p) => a + p.amount_ngn, 0), eta: first.due_at, urgent: new Date(first.due_at) < new Date() };
   }
   const next = nextStage(s);
   if (!next) return null;

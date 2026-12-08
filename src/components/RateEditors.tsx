@@ -173,10 +173,10 @@ export function TableEditor({ table, cols, initial, supplier = true, canPropose 
 
 export function FxProposeForm({ kind, label }: { kind: string; label: string }) {
   return (
-    <ActionForm action={proposeFxAction} submit={`Propose ${label.toLowerCase()}`} btn="btn-navy !py-2 text-sm">
+    <ActionForm action={proposeFxAction} submit={`Propose ${label.replace(/^[A-Z][a-z]/, (m) => m.toLowerCase())}`} btn="btn-navy !py-2 text-sm">
       <input type="hidden" name="kind" value={kind} />
       <div className="grid grid-cols-2 gap-2">
-        <input name="rate" type="number" step="any" className="input !py-1.5" placeholder="₦ per US$" required />
+        <input name="rate" type="number" step="any" className="input !py-1.5" placeholder={`₦ per ${kind.startsWith("customer_") ? kind.slice(9) : "US$"}`} required />
         <input name="effective_date" type="date" className="input !py-1.5" aria-label="Effective date" />
       </div>
       <input name="source" className="input !py-1.5" placeholder="Source (PAAR no., bank deal slip…)" required />

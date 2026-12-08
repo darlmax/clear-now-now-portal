@@ -1,7 +1,63 @@
 "use client";
 import { useRouter } from "next/navigation";
 import { useActionState, useEffect, useRef } from "react";
-import { sendMessageAction, uploadDocAction } from "@/app/actions/shipment";
+import { reviewDocAction, sendMessageAction, uploadDocAction } from "@/app/actions/shipment";
+
+/** One document row's upload button: pick a file and it uploads straight away. */
+export function DocRowUpload({ shipmentId, kind, label, cta }: { shipmentId: string; kind: string; label: string; cta: string }) {
+  const [state, action, pending] = useActionState(uploadDocAction, undefined);
+  const form = useRef<HTMLFormElement>(null);
+  useEffect(() => {
+    if (state?.ok) form.current?.reset();
+  }, [state]);
+  return (
+    <form ref={form} action={action} className="flex flex-col items-end gap-1">
+      <input type="hidden" name="shipment_id" value={shipmentId} />
+      <input type="hidden" name="kind" value={kind} />
+      <label className={`btn-ghost cursor-pointer !px-3 !py-1.5 text-xs whitespace-nowrap ${pending ? "pointer-events-none opacity-60" : ""}`}>
+        {pending ? "Uploading…" : cta}
+        <input
+          name="file"
+          type="file"
+          accept="application/pdf,image/*"
+          className="sr-only"
+          aria-label={`${cta}: ${label}`}
+          onChange={(e) => e.currentTarget.files?.length && form.current?.requestSubmit()}
+        />
+      </label>
+      {state?.error && <p className="text-xs text-danger">{state.error}</p>}
+      {state?.ok && <p className="text-xs text-green">Uploaded</p>}
+    </form>
+  );
+}
+
+/** Staff: mark one uploaded file as checked, or reject it with a reason the client sees. */
+export function DocReview({ docId }: { docId: string }) {
+  const [state, action, pending] = useActionState(reviewDocAction, undefined);
+  return (
+    <div className="mt-1 flex flex-wrap items-start gap-2">
+      <form action={action}>
+        <input type="hidden" name="doc_id" value={docId} />
+        <input type="hidden" name="decision" value="checked" />
+        <button className="rounded-lg bg-green/10 px-2 py-1 text-[11px] font-bold text-green hover:bg-green/20" disabled={pending}>
+          ✓ Mark checked
+        </button>
+      </form>
+      <details className="text-[11px]">
+        <summary className="cursor-pointer rounded-lg bg-danger/10 px-2 py-1 font-bold text-danger">Reject</summary>
+        <form action={action} className="mt-1 flex gap-1">
+          <input type="hidden" name="doc_id" value={docId} />
+          <input type="hidden" name="decision" value="rejected" />
+          <input name="reason" className="input !py-1 text-xs" placeholder="Why, e.g. photo is blurred" required />
+          <button className="btn-navy !px-2 !py-1 text-xs" disabled={pending}>
+            Send
+          </button>
+        </form>
+      </details>
+      {state?.error && <p className="w-full text-xs text-danger">{state.error}</p>}
+    </div>
+  );
+}
 
 export function DocUpload({ shipmentId, kinds }: { shipmentId: string; kinds: { kind: string; label: string }[] }) {
   const [state, action, pending] = useActionState(uploadDocAction, undefined);

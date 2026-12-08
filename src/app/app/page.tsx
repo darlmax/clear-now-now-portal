@@ -81,7 +81,7 @@ export default async function AppPage() {
         </Link>{" "}
         or{" "}
         <Link href="/login" className="font-bold text-sea underline">
-          sign in to track your car
+          sign in to track your shipments
         </Link>
         .
       </p>

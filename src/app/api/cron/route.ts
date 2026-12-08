@@ -96,7 +96,7 @@ export async function GET(req: Request) {
       if (checked && s.current_stage >= checked.no) continue;
       if (s.last_doc_reminder_at && daysBetween(s.last_doc_reminder_at, now) < every) continue;
       const docs = await db.list("documents", { where: { shipment_id: s.id } });
-      const missing = docChecklist(s.service).filter((d) => d.required && !docs.some((x) => x.kind === d.kind));
+      const missing = docChecklist(s.service).filter((d) => d.required && !docs.some((x) => x.kind === d.kind && x.review_status !== "rejected"));
       if (!missing.length) continue;
       await notifyClient(s.user_id, "docs_needed", { ref: s.ref, docs: missing.map((m) => m.label.split(". ")[0]).join(", ") }, `/shipments/${s.id}#documents`);
       await db.update("shipments", { id: s.id }, { last_doc_reminder_at: nowIso() });

@@ -53,3 +53,45 @@ body {
 @utility wordmark {
   @apply font-display font-extrabold italic tracking-tight;
 }
+
+/* ---- Homepage motion (gentle; off for reduced motion) ---- */
+@keyframes cnn-sail { from { transform: translateX(-380px); } to { transform: translateX(430px); } }
+@keyframes cnn-bob { 0%, 100% { transform: translateY(0) rotate(0deg); } 50% { transform: translateY(3px) rotate(0.3deg); } }
+@keyframes cnn-waves { from { transform: translateX(0); } to { transform: translateX(-160px); } }
+@keyframes cnn-hoist { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(34px); } }
+@keyframes cnn-twinkle { 0%, 100% { opacity: .9; } 50% { opacity: .2; } }
+@keyframes cnn-birds { from { transform: translate(0, 0); } to { transform: translate(140px, -18px); } }
+@keyframes cnn-dash { to { stroke-dashoffset: -40; } }
+@keyframes cnn-float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-8px); } }
+@keyframes cnn-rise { from { opacity: 0; transform: translateY(18px); } to { opacity: 1; transform: none; } }
+@keyframes cnn-fill { from { width: 0; } }
+@keyframes cnn-ping { 0% { transform: scale(1); opacity: .7; } 100% { transform: scale(2.4); opacity: 0; } }
+@keyframes cnn-kenburns { from { transform: scale(1.02); } to { transform: scale(1.12); } }
+@keyframes cnn-route { from { offset-distance: 0%; } to { offset-distance: 100%; } }
+
+.cnn-sail { animation: cnn-sail 14s cubic-bezier(.2, .7, .3, 1) both; }
+.cnn-bob { animation: cnn-bob 5s ease-in-out infinite; transform-box: fill-box; transform-origin: center; }
+.cnn-waves { animation: cnn-waves 9s linear infinite; }
+.cnn-hoist { animation: cnn-hoist 6s ease-in-out infinite; }
+.cnn-twinkle { animation: cnn-twinkle 3.5s ease-in-out infinite; }
+.cnn-birds { animation: cnn-birds 22s ease-in-out infinite alternate; }
+.cnn-wake { animation: cnn-twinkle 2.5s ease-in-out infinite; }
+.cnn-dash { stroke-dasharray: 6 14; animation: cnn-dash 1.6s linear infinite; }
+.cnn-float { animation: cnn-float 6s ease-in-out infinite; }
+.cnn-rise { animation: cnn-rise .8s cubic-bezier(.2, .7, .3, 1) both; }
+.cnn-fill { animation: cnn-fill 2.2s cubic-bezier(.2, .7, .3, 1) both .6s; }
+.cnn-ping { animation: cnn-ping 1.8s ease-out infinite; }
+.cnn-kenburns { animation: cnn-kenburns 24s ease-in-out infinite alternate; }
+.cnn-reveal { opacity: 0; transform: translateY(24px); transition: opacity .7s ease, transform .7s cubic-bezier(.2, .7, .3, 1); }
+.cnn-reveal.cnn-in { opacity: 1; transform: none; }
+
+@media (prefers-reduced-motion: reduce) {
+  .cnn-sail, .cnn-bob, .cnn-waves, .cnn-hoist, .cnn-twinkle, .cnn-birds, .cnn-wake, .cnn-dash, .cnn-float, .cnn-rise, .cnn-fill, .cnn-ping, .cnn-kenburns, .cnn-mover { animation: none !important; }
+  .cnn-sail { transform: translateX(430px); }
+  .cnn-reveal { opacity: 1; transform: none; transition: none; }
+}
+
+/* Staff dashboard: chart columns grow in once */
+@keyframes cnn-grow { from { transform: scaleY(0); } to { transform: scaleY(1); } }
+.cnn-grow { transform-origin: bottom; animation: cnn-grow .7s cubic-bezier(.2, .7, .3, 1) both; }
+@media (prefers-reduced-motion: reduce) { .cnn-grow { animation: none; } }

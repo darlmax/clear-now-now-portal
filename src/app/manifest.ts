@@ -8,7 +8,7 @@ export default function manifest(): MetadataRoute.Manifest {
     id: `${b}/`,
     name: "Clear Now Now",
     short_name: "Clear Now Now",
-    description: "Ship, clear and deliver your car to Nigeria. Instant quotes, every stage tracked, payments with receipts.",
+    description: "Ship, clear and deliver your cars and cargo to Nigeria. Instant quotes, every stage tracked, payments with receipts.",
     start_url: `${b}/dashboard?source=app`,
     scope: `${b}/`,
     display: "standalone",
@@ -23,7 +23,7 @@ export default function manifest(): MetadataRoute.Manifest {
     ],
     shortcuts: [
       { name: "Get a quote", url: `${b}/quote`, icons: [{ src: `${b}/icon-192.png`, sizes: "192x192" }] },
-      { name: "My cars", url: `${b}/dashboard`, icons: [{ src: `${b}/icon-192.png`, sizes: "192x192" }] },
+      { name: "My shipments", url: `${b}/dashboard`, icons: [{ src: `${b}/icon-192.png`, sizes: "192x192" }] },
     ],
   };
 }

@@ -27,7 +27,7 @@ export async function uploadDocAction(_: R, fd: FormData): Promise<R> {
   const kind = allowed.has(String(fd.get("kind"))) ? String(fd.get("kind")) : "other";
   try {
     const saved = await saveUpload(s.id, file);
-    await db.insert("documents", { id: uid(), shipment_id: s.id, kind, name: saved.name, path: saved.path, uploaded_by: user.id, encrypted: true, purged_at: null, created_at: nowIso() });
+    await db.insert("documents", { id: uid(), shipment_id: s.id, kind, name: saved.name, path: saved.path, uploaded_by: user.id, encrypted: true, purged_at: null, created_at: nowIso(), review_status: "pending", review_reason: null, reviewed_by: null, reviewed_at: null });
     await touchShipment(s.id);
     await audit(user, "document.uploaded", "document", saved.path, { shipmentId: s.id, after: { kind, name: saved.name } });
   } catch (e) {
@@ -37,6 +37,30 @@ export async function uploadDocAction(_: R, fd: FormData): Promise<R> {
   revalidatePath(`/shipments/${s.id}`);
   revalidatePath(`/admin/shipments/${s.id}`);
   return { ok: "Uploaded and stored encrypted. Our team will check it." };
+}
+
+/** Staff check of one uploaded file: checked, or rejected with a reason the client sees. */
+export async function reviewDocAction(_: R, fd: FormData): Promise<R> {
+  const user = await requireUser();
+  if (!isStaff(user.role) || !can(user.role, "docs.sensitive")) return { error: "Your role can't check documents." };
+  const doc = await db.get("documents", { id: String(fd.get("doc_id")) });
+  if (!doc) return { error: "Document not found." };
+  const s = await getShipmentFor(user, doc.shipment_id);
+  if (!s) return { error: "File not found." };
+  const decision = fd.get("decision") === "rejected" ? "rejected" : "checked";
+  const reason = String(fd.get("reason") ?? "").trim().slice(0, 400);
+  if (decision === "rejected" && reason.length < 5) return { error: "Say why, so the client knows what to send instead." };
+  const after = { review_status: decision, review_reason: decision === "rejected" ? reason : null, reviewed_by: user.id, reviewed_at: nowIso() } as const;
+  await db.update("documents", { id: doc.id }, after);
+  await audit(user, `document.${decision}`, "document", doc.path, { shipmentId: s.id, before: { review_status: doc.review_status }, after: { ...after, kind: doc.kind, name: doc.name } });
+  if (decision === "rejected") {
+    const label = docChecklist(s.service).find((d) => d.kind === doc.kind)?.label.split(" (")[0].split(".")[0] ?? "document";
+    await notifyClient(s.user_id, "doc_rejected", { ref: s.ref, doc: label.toLowerCase(), reason: reason.endsWith(".") ? reason : `${reason}.` }, `/shipments/${s.id}#documents`);
+  }
+  await touchShipment(s.id);
+  revalidatePath(`/shipments/${s.id}`);
+  revalidatePath(`/admin/shipments/${s.id}`);
+  return { ok: decision === "checked" ? "Marked as checked." : "Rejected. The client has been asked for a new copy." };
 }
 
 /** Client message, staff reply, or (staff only) an internal note the client never sees. */

@@ -1,3 +1,4 @@
+import { foreignOf, foreignTotals, money, rateText } from "@/lib/currency";
 import Link from "next/link";
 import { clientExtraDecisionAction } from "@/app/actions/finance";
 import { firmQuoteDecisionAction, payAction } from "@/app/actions/shipment";
@@ -13,7 +14,7 @@ import { docChecklist, payStagesFor, SERVICE_LABEL, stagesFor } from "@/lib/stag
 import { fileHref } from "@/lib/storage";
 import type { Profile, Shipment, StageEvent } from "@/lib/types";
 import { estimatedFinish, portClock, whatsNext } from "@/lib/workflow";
-import { DocUpload, MessageForm } from "./ShipmentClient";
+import { DocReview, DocRowUpload, DocUpload, MessageForm } from "./ShipmentClient";
 
 function Check() {
   return (
@@ -148,7 +149,14 @@ export function PaymentSchedule({ s, b }: { s: Shipment; b: ShipmentBundle }) {
               <div className="min-w-0 flex-1">
                 <div className="flex flex-wrap items-baseline justify-between gap-x-3">
                   <p className="font-bold">{names[x.pay].short}</p>
-                  <p className="font-extrabold">{ngn(bill?.amount_ngn ?? x.amount)}</p>
+                  <p className="text-right font-extrabold">
+                    {ngn(bill?.amount_ngn ?? x.amount)}
+                    {foreignTotals(lines.filter((l) => l.pay === x.pay), s.firm_status === "accepted" ? undefined : b.quote?.fx_rate).map((f) => (
+                      <span key={f.cur} className="block text-xs font-semibold text-ink-2">
+                        includes {money(f.amt, f.cur)} at {rateText(f.rate, f.cur)}
+                      </span>
+                    ))}
+                  </p>
                 </div>
                 <p className="text-xs text-ink-2">{names[x.pay].covers}</p>
                 <p className="mt-0.5 text-xs font-bold text-ink-2">
@@ -343,6 +351,12 @@ export function QuoteVsActual({ s, b, staff }: { s: Shipment; b: ShipmentBundle;
   const firm = s.firm_status === "accepted" && s.firm_lines;
   const varCls = (v: number | null) => (v === null ? "text-ink-2" : v > 0 ? "text-danger" : v < 0 ? "text-green" : "");
   const sign = (v: number | null) => (v === null ? "–" : `${v > 0 ? "+" : v < 0 ? "−" : ""}${ngn(Math.abs(v))}`);
+  const base = baselineLinesPure(s, b.quote.lines);
+  const abroad = (key: string) => {
+    const l = base.find((x) => x.key === key);
+    const f = l && foreignOf(l, s.firm_status === "accepted" ? undefined : b.quote?.fx_rate);
+    return f ? <span className="block text-[11px] font-semibold text-ink-2">{money(f.amt, f.cur)}</span> : null;
+  };
   return (
     <section className="card p-5">
       <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
@@ -361,7 +375,10 @@ export function QuoteVsActual({ s, b, staff }: { s: Shipment; b: ShipmentBundle;
             <dl className="mt-2 grid grid-cols-3 gap-2 text-xs">
               <div>
                 <dt className="text-ink-2">{firm ? "Firm quote" : "Quoted"}</dt>
-                <dd className="text-sm font-bold">{ngn(r.quoted)}</dd>
+                <dd className="text-sm font-bold">
+                  {ngn(r.quoted)}
+                  {abroad(r.key)}
+                </dd>
               </div>
               <div>
                 <dt className="text-ink-2">Actual</dt>
@@ -398,7 +415,10 @@ export function QuoteVsActual({ s, b, staff }: { s: Shipment; b: ShipmentBundle;
                   {r.label}
                   {r.payee === "company" && <span className="ml-1.5 rounded bg-navy px-1 text-[10px] font-extrabold text-white">OUR FEE</span>}
                 </td>
-                <td className="py-2 text-right">{ngn(r.quoted)}</td>
+                <td className="py-2 text-right">
+                  {ngn(r.quoted)}
+                  {abroad(r.key)}
+                </td>
                 <td className="py-2 text-right font-bold">{r.actual !== null ? ngn(r.actual) : r.pending !== null && staff ? <span className="text-amber-700">{ngn(r.pending)} (awaiting approval)</span> : <span className="text-ink-2">Pending</span>}</td>
                 <td className={`py-2 text-right font-bold ${varCls(r.variance)}`}>{sign(r.variance)}</td>
                 <td className="py-2 text-right">
@@ -437,53 +457,100 @@ export function QuoteVsActual({ s, b, staff }: { s: Shipment; b: ShipmentBundle;
   );
 }
 
+type DocState = "missing" | "uploaded" | "checked" | "rejected";
+const DOC_BADGE: Record<DocState, [string, string]> = {
+  missing: ["Missing", "bg-mist text-ink-2"],
+  uploaded: ["Uploaded · being checked", "bg-sea/10 text-sea"],
+  checked: ["Checked ✓", "bg-green/10 text-green"],
+  rejected: ["Not accepted", "bg-danger/10 text-danger"],
+};
+
 export function Documents({ s, b, canUpload, me }: { s: Shipment; b: ShipmentBundle; canUpload: boolean; me: Profile }) {
   const staff = isStaff(me.role);
   const mayOpenSensitive = !staff || can(me.role, "docs.sensitive");
+  const mayReview = staff && can(me.role, "docs.sensitive");
   const list = docChecklist(s.service);
+  const rows = list.map((d) => {
+    const files = b.documents.filter((x) => x.kind === d.kind && !x.purged_at);
+    const latest = files[files.length - 1];
+    const state: DocState = !latest ? "missing" : latest.review_status === "rejected" ? "rejected" : latest.review_status === "checked" ? "checked" : "uploaded";
+    return { d, files, latest, state };
+  });
+  const required = rows.filter((r) => r.d.required);
+  const done = required.filter((r) => r.state === "uploaded" || r.state === "checked").length;
+  const checked = required.filter((r) => r.state === "checked").length;
+  const others = b.documents.filter((x) => !list.some((d) => d.kind === x.kind));
   return (
-    <section className="card p-5">
-      <h2 className="mb-1 text-lg font-extrabold">Documents</h2>
-      <p className="mb-3 text-sm text-ink-2">Checked by our licensed agent at stage 2. Stored encrypted; ID and tax documents can only be opened by you and the staff who need them.</p>
-      <ul className="mb-4 flex flex-col gap-1.5 text-sm">
-        {list.map((d) => {
-          const have = b.documents.filter((x) => x.kind === d.kind);
-          return (
-            <li key={d.kind} className="flex items-start gap-2">
-              <span className={`mt-0.5 grid size-5 shrink-0 place-items-center rounded-full ${have.length ? "bg-green text-white" : "border-2 border-line"}`}>{have.length ? <Check /> : null}</span>
-              <span className="min-w-0 flex-1">
-                {d.label}
-                {!d.required && <span className="text-xs text-ink-2"> (if it applies)</span>}
-                {have.map((h) =>
-                  h.purged_at ? (
-                    <span key={h.id} className="ml-2 text-xs text-ink-2">
-                      {h.name} (deleted under retention policy)
-                    </span>
-                  ) : d.sensitive && !mayOpenSensitive ? (
-                    <span key={h.id} className="ml-2 text-xs text-ink-2">
-                      {h.name} (restricted)
-                    </span>
-                  ) : (
-                    <a key={h.id} href={fileHref(h.path, 10)!} target="_blank" className="ml-2 text-xs font-bold break-all text-sea underline">
-                      {h.name}
-                    </a>
-                  ),
-                )}
-              </span>
-            </li>
-          );
-        })}
-        {b.documents
-          .filter((x) => x.kind === "other")
-          .map((h) => (
-            <li key={h.id} className="ml-7 text-xs">
-              <a href={fileHref(h.path, 10)!} target="_blank" className="font-bold break-all text-sea underline">
-                {h.name}
-              </a>
-            </li>
-          ))}
+    <section id="documents" className="card scroll-mt-20 p-5">
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <h2 className="text-lg font-extrabold">Documents</h2>
+        <p className="text-sm font-bold text-navy">
+          {done} of {required.length} required uploaded{checked ? ` · ${checked} checked` : ""}
+        </p>
+      </div>
+      <div className="mt-2 h-2 overflow-hidden rounded-full bg-mist" role="progressbar" aria-valuemin={0} aria-valuemax={required.length} aria-valuenow={done} aria-label="Required documents uploaded">
+        <div className="h-full rounded-full bg-gradient-to-r from-sea to-green transition-all" style={{ width: `${required.length ? (done / required.length) * 100 : 100}%` }} />
+      </div>
+      <p className="mt-2 mb-3 text-sm text-ink-2">
+        We need each document below. Upload each one with its own button; you can add more than one file (for example the front and back of an ID). Our licensed agent checks them at stage 2. Files are stored encrypted, and ID and tax documents can only be opened by you and the staff who need them.
+      </p>
+      <ul className="flex flex-col divide-y divide-line rounded-xl border border-line">
+        {rows.map(({ d, files, latest, state }) => (
+          <li key={d.kind} className={`flex gap-3 p-3 ${state === "rejected" ? "bg-danger/5" : ""}`}>
+            <span className={`mt-0.5 grid size-6 shrink-0 place-items-center rounded-full ${state === "checked" ? "bg-green text-white" : state === "uploaded" ? "bg-sea text-white" : state === "rejected" ? "bg-danger text-white" : "border-2 border-line"}`}>
+              {state === "checked" || state === "uploaded" ? <Check /> : state === "rejected" ? <span className="text-xs font-extrabold">!</span> : null}
+            </span>
+            <div className="min-w-0 flex-1">
+              <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                <p className="font-bold">{d.label}</p>
+                <span className={`rounded-full px-2 py-0.5 text-[11px] font-bold ${d.required ? DOC_BADGE[state][1] : state === "missing" ? "bg-mist text-ink-2" : DOC_BADGE[state][1]}`}>
+                  {!d.required && state === "missing" ? "If it applies" : DOC_BADGE[state][0]}
+                </span>
+              </div>
+              {state === "rejected" && latest?.review_reason && <p className="mt-1 text-sm text-danger">Reason: {latest.review_reason} Please upload a new copy.</p>}
+              {files.length > 0 && (
+                <ul className="mt-1.5 flex flex-col gap-1 text-xs">
+                  {files.map((h) => (
+                    <li key={h.id}>
+                      <span className="flex flex-wrap items-center gap-x-2">
+                        {d.sensitive && !mayOpenSensitive ? (
+                          <span className="text-ink-2">{h.name} (restricted)</span>
+                        ) : (
+                          <a href={fileHref(h.path, 10)!} target="_blank" className="font-bold break-all text-sea underline">
+                            {h.name}
+                          </a>
+                        )}
+                        <span className="text-ink-2">{date(h.created_at)}</span>
+                        {h.review_status !== "pending" && <span className={h.review_status === "checked" ? "font-bold text-green" : "font-bold text-danger"}>{h.review_status === "checked" ? "checked" : "not accepted"}</span>}
+                      </span>
+                      {mayReview && h.review_status === "pending" && <DocReview docId={h.id} />}
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+            {canUpload && <DocRowUpload shipmentId={s.id} kind={d.kind} label={d.label} cta={state === "missing" ? "Upload" : state === "rejected" ? "Upload new copy" : "Add file"} />}
+          </li>
+        ))}
       </ul>
-      {canUpload && <DocUpload shipmentId={s.id} kinds={list.map((d) => ({ kind: d.kind, label: d.label.split(" (")[0].split(".")[0] }))} />}
+      {others.length > 0 && (
+        <div className="mt-3 text-xs">
+          <p className="font-bold text-ink-2">Other files</p>
+          {others.map((h) => (
+            <a key={h.id} href={fileHref(h.path, 10)!} target="_blank" className="mr-3 font-bold break-all text-sea underline">
+              {h.name}
+            </a>
+          ))}
+        </div>
+      )}
+      {canUpload && (
+        <details className="mt-3 text-sm">
+          <summary className="cursor-pointer font-bold text-sea">Send another document</summary>
+          <div className="mt-2">
+            <DocUpload shipmentId={s.id} kinds={[]} />
+          </div>
+        </details>
+      )}
       {!staff && <p className="mt-3 text-xs text-ink-2">We never ask for your BVN: it goes to your bank directly for the Form M.</p>}
     </section>
   );

@@ -1,5 +1,10 @@
 import Link from "next/link";
 import { HeroImagery } from "@/components/HeroImagery";
+import { HeroPhotos } from "@/components/HeroPhotos";
+import { HeroScene } from "@/components/HeroScene";
+import { Journey, TrackingCard } from "@/components/HomeGraphics";
+import { Reveal } from "@/components/Reveal";
+import { BASE_PATH } from "@/lib/links";
 import { getConfig, TBC } from "@/lib/settings";
 import { stagesFor } from "@/lib/stages";
 import { homepageText } from "@/lib/wording";
@@ -9,39 +14,87 @@ export default async function Home() {
   const trust = [
     ["Licensed customs agent", company.agent_name !== TBC ? `${company.agent_name}, licence ${company.agent_licence}` : "Named in your agreement"],
     ["Registered company", company.cac_number !== TBC ? `CAC ${company.cac_number}` : "CAC number shown once registered"],
-    ["Marine insurance", company.insurance_summary !== TBC ? company.insurance_summary : "On every shipped car, details on your quote"],
+    ["Marine insurance", company.insurance_summary !== TBC ? company.insurance_summary : "On every shipment we carry, details on your quote"],
     ["Office", company.address !== TBC ? company.address : "Lagos office address coming soon"],
   ];
   const full = stagesFor("full");
   return (
     <>
-      <section className="relative overflow-hidden bg-navy text-white">
-        <div className="relative mx-auto grid max-w-6xl gap-10 px-4 py-14 sm:py-20 lg:grid-cols-[1.2fr_1fr] lg:items-center">
+      <section className="relative isolate overflow-hidden bg-navy text-white">
+        <div className="absolute inset-0 -z-10" aria-hidden>
+          <HeroScene />
+          <HeroPhotos urls={[...(h.images.hero ? [`${BASE_PATH}/site-images/${h.images.hero}`] : []), ...h.hero_photos.map((p) => p.url)]} />
+          <div className="absolute inset-0 bg-navy/60 lg:hidden" />
+          <div className="absolute inset-0 hidden bg-gradient-to-r from-navy/90 via-navy/55 to-navy/10 lg:block" />
+          <div className="absolute inset-x-0 bottom-0 h-24 bg-gradient-to-t from-navy/70 to-transparent" />
+        </div>
+        <div className="relative mx-auto grid max-w-6xl gap-10 px-4 pt-14 pb-40 sm:pt-20 sm:pb-48 lg:min-h-[640px] lg:grid-cols-[1.25fr_1fr] lg:items-center lg:pb-28">
           <div>
-            <p className="wordmark text-lg text-green-2">{h.kicker}</p>
-            <p className="mt-1 font-display text-sm font-medium tracking-[0.2em] text-green-2 italic">{h.tagline}</p>
-            <h1 className="mt-3 text-4xl leading-[1.05] font-extrabold tracking-tight sm:text-6xl">{h.headline}</h1>
-            <p className="mt-5 max-w-xl text-lg text-white/80">{h.subline}</p>
-            <div className="mt-8 flex flex-wrap gap-3">
-              <Link href="/quote" className="btn-amber text-base">
+            <p className="cnn-rise wordmark text-lg text-green-2">{h.kicker}</p>
+            <p className="cnn-rise mt-1 font-display text-sm font-medium tracking-[0.2em] text-green-2 italic" style={{ animationDelay: ".1s" }}>
+              {h.tagline}
+            </p>
+            <h1 className="cnn-rise mt-3 text-4xl leading-[1.05] font-extrabold tracking-tight drop-shadow-lg sm:text-6xl" style={{ animationDelay: ".2s" }}>
+              {h.headline}
+            </h1>
+            <p className="cnn-rise mt-5 max-w-xl text-lg text-white/85" style={{ animationDelay: ".35s" }}>
+              {h.subline}
+            </p>
+            <div className="cnn-rise mt-8 flex flex-wrap gap-3" style={{ animationDelay: ".5s" }}>
+              <Link href="/quote" className="btn-amber text-base shadow-lg shadow-amber/20">
                 {h.cta_quote}
               </Link>
-              <Link href="/login" className="btn border border-white/25 text-base text-white hover:bg-white/10">
+              <Link href="/login" className="btn border border-white/30 bg-white/5 text-base text-white backdrop-blur hover:bg-white/15">
                 {h.cta_track}
               </Link>
             </div>
-            <p className="mt-4 text-sm text-white/60">{h.hero_note}</p>
-            <Link href="/app" className="mt-3 inline-flex items-center gap-2 text-sm font-bold text-green-2 hover:underline">
+            <p className="cnn-rise mt-4 text-sm text-white/70" style={{ animationDelay: ".6s" }}>
+              {h.hero_note}
+            </p>
+            <Link href="/how-it-works" className="cnn-rise mt-3 mr-5 inline-flex items-center gap-2 text-sm font-bold text-white hover:underline" style={{ animationDelay: ".65s" }}>
+              How it works →
+            </Link>
+            <Link href="/app" className="cnn-rise mt-3 inline-flex items-center gap-2 text-sm font-bold text-green-2 hover:underline" style={{ animationDelay: ".7s" }}>
               <span aria-hidden>📱</span> Get the app on your phone
             </Link>
           </div>
-          <HeroImagery uploaded={h.images} />
+          <div className="hidden justify-center sm:flex lg:justify-end">
+            <TrackingCard stages={full} caption={h.card_caption} />
+          </div>
         </div>
       </section>
 
+      {h.stats.length > 0 && (
+        <section className="relative z-10 mx-auto -mt-16 max-w-6xl px-4">
+          <div className={`grid grid-cols-2 overflow-hidden rounded-3xl border border-line bg-white shadow-xl ${h.stats.length >= 4 ? "lg:grid-cols-4" : "lg:grid-cols-3"}`}>
+            {h.stats.map((st, i) => (
+              <Reveal key={st.label + i} delay={i * 90} className="border-line p-5 text-center sm:p-6 [&:not(:last-child)]:border-r max-lg:[&:nth-child(2n)]:border-r-0 max-lg:[&:nth-child(-n+2)]:border-b">
+                <p className="bg-gradient-to-r from-sea to-green bg-clip-text text-3xl font-extrabold tracking-tight text-transparent sm:text-4xl">{st.value}</p>
+                <p className="mt-1 text-xs font-semibold text-ink-2 sm:text-sm">{st.label}</p>
+              </Reveal>
+            ))}
+          </div>
+        </section>
+      )}
+
+      {h.journey.length > 0 && (
+        <section className="mx-auto max-w-6xl px-4 pt-16">
+          <Reveal className="text-center">
+            <h2 className="text-3xl font-extrabold tracking-tight">{h.journey_heading}</h2>
+            {h.journey_text && <p className="mx-auto mt-2 max-w-2xl text-ink-2">{h.journey_text}</p>}
+            <Link href="/how-it-works" className="mt-3 inline-block text-sm font-bold text-sea hover:underline">
+              See how it works, step by step →
+            </Link>
+          </Reveal>
+          <Reveal className="mt-10" delay={120}>
+            <Journey steps={h.journey} />
+          </Reveal>
+        </section>
+      )}
+
       <section className="mx-auto max-w-6xl px-4 pt-14">
         <h2 className="text-3xl font-extrabold tracking-tight">{h.tiles_heading}</h2>
-        <div className="mt-6 grid grid-cols-2 gap-3 lg:grid-cols-5">
+        <Reveal className="mt-6 grid grid-cols-2 gap-3 lg:grid-cols-5">
           {h.tiles.map(({ title, sub, link: href, icon }, i) => (
             <Link
               key={title}
@@ -55,7 +108,7 @@ export default async function Home() {
               <span className="text-xs text-ink-2">{sub}</span>
             </Link>
           ))}
-        </div>
+        </Reveal>
       </section>
 
       <section className="mx-auto max-w-6xl px-4 py-14">
@@ -114,6 +167,22 @@ export default async function Home() {
               </li>
             ))}
           </ol>
+        </div>
+      </section>
+
+      <section className="relative overflow-hidden bg-navy text-white">
+        <div className="mx-auto grid max-w-6xl gap-8 px-4 py-14 lg:grid-cols-[1fr_1.3fr] lg:items-center">
+          <Reveal>
+            <p className="text-xs font-extrabold tracking-[0.2em] text-green-2 uppercase">{h.gallery_kicker}</p>
+            <h2 className="mt-2 text-3xl font-extrabold tracking-tight">{h.gallery_heading}</h2>
+            <p className="mt-2 text-white/75">{h.gallery_text}</p>
+            <Link href="/quote" className="btn-amber mt-6 inline-flex text-base">
+              {h.cta_quote}
+            </Link>
+          </Reveal>
+          <Reveal delay={120}>
+            <HeroImagery uploaded={h.images} />
+          </Reveal>
         </div>
       </section>
 

@@ -1,7 +1,8 @@
 import "server-only";
 import { db, nowIso, uid } from "./db";
 import type { FxState } from "./quote";
-import type { FxKind, FxRate } from "./types";
+import { CURRENCIES, EXTRA_CURRENCIES } from "./currency";
+import type { FxKind, FxRate, UsdFxKind } from "./types";
 
 const FEED = "https://open.er-api.com/v6/latest/USD";
 
@@ -9,12 +10,17 @@ export const FX_LABEL: Record<FxKind, string> = {
   customs: "Customs rate (duty and VAT)",
   supplier: "Supplier rate (what we pay US suppliers)",
   customer: "Customer quote rate (US$ lines on quotes)",
+  ...(Object.fromEntries(EXTRA_CURRENCIES.map((c) => [`customer_${c}`, `${CURRENCIES[c].name} rate (${c} lines on quotes)`])) as Record<`customer_${(typeof EXTRA_CURRENCIES)[number]}`, string>),
 };
 export const FX_NOTE: Record<FxKind, string> = {
   customs: "The rate Nigeria Customs uses on the PAAR. Take it from a recent PAAR or the agent. The market feed never changes it.",
   supplier: "The commercial rate at which we buy dollars to pay towing, filing, freight and insurance.",
   customer: "The rate shown to clients for US$ lines. Usually the supplier rate plus the buffer the founders set.",
+  ...(Object.fromEntries(EXTRA_CURRENCIES.map((c) => [`customer_${c}`, `Naira per ${c} for charges priced in ${CURRENCIES[c].name.toLowerCase()}s, including our buffer. Only needed once a route or supplier bills in ${c}.`])) as Record<`customer_${(typeof EXTRA_CURRENCIES)[number]}`, string>),
 };
+export const FX_KINDS: FxKind[] = ["customs", "supplier", "customer", ...EXTRA_CURRENCIES.map((c) => `customer_${c}` as FxKind)];
+/** The foreign currency a rate converts: US$ for the three main rates. */
+export const fxCurrency = (k: FxKind) => (k.startsWith("customer_") ? k.slice(9) : "USD");
 const ymd = (d = new Date()) => d.toISOString().slice(0, 10);
 
 /** The rate in force for a kind: the latest approved entry whose effective date has started. */
@@ -35,7 +41,7 @@ export function fxState(r: FxRate | null): FxState {
   };
 }
 
-export async function fxBook(): Promise<Record<FxKind, FxState>> {
+export async function fxBook(): Promise<Record<UsdFxKind, FxState>> {
   const [customs, supplier, customer] = await Promise.all([currentFx("customs"), currentFx("supplier"), currentFx("customer")]);
   return { customs: fxState(customs), supplier: fxState(supplier), customer: fxState(customer) };
 }

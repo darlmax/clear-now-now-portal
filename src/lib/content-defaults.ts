@@ -6,6 +6,12 @@ import type { Service } from "./types";
 
 export type Tile = { title: string; sub: string; link: string; icon: string };
 export type Promise_ = { title: string; text: string };
+export type HeroPhoto = { url: string; credit: string };
+export type Stat = { value: string; label: string };
+export type JourneyStep = { title: string; text: string };
+export type HowStep = { title: string; you: string; we: string };
+export type HowCargo = { title: string; text: string; link: string };
+export type Faq = { q: string; a: string };
 export type ServiceCard = { title: string; sub: string; link: string; items: string[] };
 export type HomepageText = {
   kicker: string;
@@ -15,6 +21,25 @@ export type HomepageText = {
   cta_quote: string;
   cta_track: string;
   hero_note: string;
+  /** Photos that fade into each other in the banner. A photo uploaded in the banner slot comes first. */
+  hero_photos: HeroPhoto[];
+  /** Numbers strip under the hero banner. */
+  stats: Stat[];
+  journey_heading: string;
+  journey_text: string;
+  journey: JourneyStep[];
+  /** Caption on the sample tracking card in the hero. */
+  card_caption: string;
+  gallery_kicker: string;
+  gallery_heading: string;
+  gallery_text: string;
+  /** The "How it works" page. */
+  how_heading: string;
+  how_intro: string;
+  how_cargo: HowCargo[];
+  how_steps: HowStep[];
+  how_example: string;
+  how_faqs: Faq[];
   tiles_heading: string;
   tiles: Tile[];
   services_heading: string;
@@ -30,7 +55,7 @@ export type HomepageText = {
   cta_heading: string;
   cta_text: string;
   /** Uploaded photos (Staff > Wording > Homepage photos). Empty = built-in illustration. */
-  images: { port: string; vessel: string; car: string };
+  images: { hero: string; port: string; vessel: string; car: string };
 };
 
 export type QuoteText = {
@@ -50,6 +75,8 @@ export type PagesText = {
   privacy: string;
   signup_intro: string;
   cargo_intro: string;
+  /** Menu link to the client's own files. */
+  nav_shipments: string;
   app_intro: string;
   app_android: string;
   app_iphone: string;
@@ -72,20 +99,67 @@ export const HOMEPAGE_DEFAULT: HomepageText = {
   cta_quote: "Get an instant quote",
   cta_track: "Track my shipment",
   hero_note: "No hidden charges. Any extra charge comes with the official document, and you approve it first.",
+  hero_photos: [
+    { url: "builtin:port-dusk", credit: "Container port at dusk, aerial (Timelab on Unsplash)" },
+    { url: "builtin:terminal-night", credit: "Terminal lane under gantry cranes at night (Timelab on Unsplash)" },
+    { url: "builtin:ship-berth-dusk", credit: "Maersk container ship at the berth at dusk (Wolfgang Weiser on Unsplash)" },
+  ],
+  stats: [
+    { value: "14", label: "stages tracked, each with proof" },
+    { value: "1 min", label: "to an itemised quote" },
+    { value: "4", label: "staged payments, each with a receipt" },
+    { value: "0", label: "hidden charges" },
+  ],
+  journey_heading: "From the seller to your door",
+  journey_text: "One team, one price and one portal for the whole journey. You see where your shipment is at every step.",
+  journey: [
+    { title: "Picked up in the US", text: "Collected from the seller or auction, with photos and a condition report." },
+    { title: "Shipped to Lagos", text: "RoRo or container, insured, with Form M registered before it sails." },
+    { title: "Cleared at the port", text: "PAAR, duty paid to Customs through the bank, examination and release." },
+    { title: "Delivered to you", text: "Driven or trucked to your door, with a signed handover." },
+  ],
+  card_caption: "Example of what you see in your portal",
+  gallery_kicker: "Port · Vessel · Your cargo",
+  gallery_heading: "We handle the hard part at the port",
+  gallery_text: "Our team and licensed agent work the terminal for you: duty, examination, release and gate-out, with a photo or paper for every step.",
+  how_heading: "How Clear Now Now works",
+  how_intro: "We ship, clear and deliver vehicles, containers and general cargo to Nigeria. You get one price up front, pay in stages as the work is done, and see every step in your portal with proof.",
+  how_cargo: [
+    { title: "Vehicles", text: "Cars, SUVs, vans and trucks from US sellers and auctions. Get an instant itemised quote in a minute.", link: "/quote" },
+    { title: "Containers", text: "Full 20ft or 40ft containers, or space in a shared one, for personal or business goods.", link: "/cargo" },
+    { title: "General cargo", text: "Machinery, equipment, goods for resale and personal effects. Our licensed agent checks the HS code and permits first.", link: "/cargo" },
+  ],
+  how_steps: [
+    { title: "Get a price", you: "Tell us what you're moving and where it is. Vehicles get an instant quote; containers and cargo send a short enquiry.", we: "Show an itemised price: what goes to Customs, to suppliers and to us. Nothing is hidden." },
+    { title: "Book and send documents", you: "Accept the quote, confirm the importer and upload the title, invoice or bill of lading from your portal.", we: "Check every document with our licensed agent and confirm a firm price before you pay beyond the booking bill." },
+    { title: "We ship it", you: "Pay the first bill when the price is confirmed. Track pickup, loading and sailing in your portal.", we: "Collect from the seller with photos, file export papers, book RoRo or container space and insure it." },
+    { title: "We clear it at the port", you: "Pay the duty exactly as Customs sets it on the PAAR, through the bank in your name.", we: "Register Form M, get the PAAR, handle examination, release and the terminal, and keep the port clock in view." },
+    { title: "We deliver it", you: "Pay the last bill before gate-out and choose door delivery or pickup.", we: "Gate-out, hand over the full paper pack, and deliver to your door with a signed handover." },
+    { title: "Final statement", you: "Download your receipts and statement any time.", we: "Show quoted against actual for every line. Money not spent on third-party costs comes back to you." },
+  ],
+  how_example: "Example: a 2019 Toyota Camry bought at a Texas auction on our full service. A container or general cargo follows the same steps, with its own documents.",
+  how_faqs: [
+    { q: "Do you only handle cars?", a: "No. We move vehicles, full and shared containers, and general cargo. Cars get an instant quote online; containers and cargo are priced by our licensed agent after a short enquiry." },
+    { q: "Do I pay everything up front?", a: "No. You pay in stages as each part of the work is reached, and every payment comes with an official receipt." },
+    { q: "Why can the duty differ from the quote?", a: "Nigeria Customs sets the final duty on the PAAR. Our quote estimates it from the same rules, and you pay exactly what the PAAR says, through the bank in your name." },
+    { q: "How do I follow my shipment?", a: "Sign in to your portal or the app. Every stage shows who is doing it, when, and its proof. You also get SMS and email at each step, and WhatsApp if you choose." },
+    { q: "Who clears my goods?", a: "A Customs licensed agent, named in your agreement, clears every shipment we handle." },
+    { q: "I already shipped. Can you just clear it?", a: "Yes. Choose Clearing only, or Clearing and delivery, and send us the bill of lading." },
+  ],
   tiles_heading: "What would you like us to handle?",
   tiles: [
-    { title: "Ship my car", sub: "USA to Nigeria", link: "/quote?service=ship_only", icon: "🚗" },
-    { title: "Clear my car", sub: "Already shipped", link: "/quote?service=clear_only", icon: "📋" },
+    { title: "Ship a vehicle", sub: "USA to Nigeria", link: "/quote?service=ship_only", icon: "🚗" },
+    { title: "Clear a vehicle", sub: "Already shipped", link: "/quote?service=clear_only", icon: "📋" },
     { title: "Ship a container", sub: "International freight", link: "/cargo?service=ship_and_clear", icon: "📦" },
     { title: "Clear a container", sub: "Customs and port clearance", link: "/cargo?service=clear_only", icon: "🛃" },
     { title: "Ship, clear and deliver", sub: "Complete door-to-door service", link: "/quote?service=full", icon: "🚚" },
   ],
-  services_heading: "Car services compared",
+  services_heading: "Our services compared",
   services_intro: "Take the full package, or only the part you need. Each service lists exactly what is included and what isn't.",
   service_cards: [
     { title: "Full service", sub: "Ship, clear and deliver to your doorstep.", link: "/quote?service=full", items: ["Pickup with photos and condition report", "Form M registered before shipping", "PAAR, duty and Customs release", "Door delivery with signed handover"] },
     { title: "Shipping only", sub: "From the US seller to the Lagos port.", link: "/quote?service=ship_only", items: ["US towing and export filing", "RoRo or container booking", "Marine insurance", "Original papers handed over in Lagos"] },
-    { title: "Clearing only", sub: "Already shipped your vehicle? We handle Customs and the port.", link: "/quote?service=clear_only", items: ["Bill of lading checked by our licensed agent", "PAAR and duty paid to Customs", "Examination and release", "Released to you at the port"] },
+    { title: "Clearing only", sub: "Already shipped your cargo? We handle Customs and the port.", link: "/quote?service=clear_only", items: ["Bill of lading checked by our licensed agent", "PAAR and duty paid to Customs", "Examination and release", "Released to you at the port"] },
     { title: "Clearing and delivery", sub: "From the Nigerian port to your doorstep.", link: "/quote?service=clear_deliver", items: ["Everything in Clearing only", "Gate-out with driver details", "Door delivery in Lagos and Ogun", "Full paper pack for registration"] },
   ],
   cargo_strip: "Containers and commercial cargo (20ft, 40ft or shared): priced by our licensed agent after checking the goods, HS code and permits.",
@@ -95,14 +169,14 @@ export const HOMEPAGE_DEFAULT: HomepageText = {
     { title: "Price in a minute", text: "An itemised estimate for the whole journey before you book, showing what goes to Customs, suppliers and us. No account needed." },
     { title: "Proof at every stage", text: "A stage turns green only when its receipt, photo or document is in your portal." },
     { title: "Pay in four stages", text: "Each bill is tied to a real amount and comes with its official receipt. Duty is paid to Customs through the bank." },
-    { title: "Papers ready before arrival", text: "Form M is registered before your car ships and the PAAR is worked on while it is at sea, so clearing can start when it lands." },
+    { title: "Papers ready before arrival", text: "Form M is registered before your shipment sails and the PAAR is worked on while it is at sea, so clearing can start when it lands." },
   ],
   targets_note: "Timelines are targets, not guarantees: Customs, the shipping line and the terminal set their own pace. If anything is delayed, your portal shows why, who is responsible and the new date.",
   trust_heading: "Who you are dealing with",
   reviews_heading: "What our clients say",
-  cta_heading: "What will your car cost, door to door?",
+  cta_heading: "What will your shipment cost, door to door?",
   cta_text: "Left-hand drive and within the age limit. Enter the VIN or the make and model to see your itemised price.",
-  images: { port: "", vessel: "", car: "" },
+  images: { hero: "", port: "", vessel: "", car: "" },
 };
 
 export const QUOTE_DEFAULT: QuoteText = {
@@ -123,14 +197,14 @@ export const QUOTE_DEFAULT: QuoteText = {
     full: "We ship from the US, clear and deliver to your door",
     ship_only: "We ship; you take the papers in Lagos and clear yourself",
     ship_support: "We ship and help with Form M and an agent referral",
-    clear_only: "Your car is already shipped; we clear it at the port",
+    clear_only: "Already shipped; we clear it at the port",
     clear_deliver: "Already shipped; we clear it and deliver it",
   },
 };
 
 export const PAGES_DEFAULT: PagesText = {
   about_intro:
-    "Clear Now Now ships cars from the United States to Nigeria, clears them through Nigeria Customs under a licensed agent, and delivers them to your door. Every stage is recorded with proof in your portal, and every naira you pay is matched to an official receipt.",
+    "Clear Now Now ships vehicles and cargo to Nigeria, clears them through Nigeria Customs under a licensed agent, and delivers them to your door. Every stage is recorded with proof in your portal, and every naira you pay is matched to an official receipt.",
   about_how: `## How we work
 - Duty is paid to Nigeria Customs through the bank, in your name, using the PAAR figure.
 - Third-party costs (freight, terminal, shipping line) are passed on at cost with receipts. Our fee is shown separately.
@@ -161,14 +235,14 @@ We are responsible for the work we do and for delays we cause. We are not respon
 ## What we collect and why
 - Your name, phone and email: to run your account and send updates you ask for.
 - ID and tax ID (TIN): needed by law for the Form M and Customs clearance in the importer's name.
-- Car documents (title, invoice, bill of lading): to ship and clear the car.
+- Shipping documents (title, invoice, bill of lading, packing list): to ship and clear your vehicle or cargo.
 - Payment records: to account for your money. Card details are handled by Paystack and never reach us.
 
 We do not collect your BVN. Your bank asks for it directly when the Form M is opened.
 
 ## Who sees it
 - Only staff who need it. ID and tax documents can be opened only by staff whose role allows it, and every opening is logged.
-- Nigeria Customs, your bank, the licensed agent, the shipping line and our US partners, only as needed to move your car.
+- Nigeria Customs, your bank, the licensed agent, the shipping line and our US partners, only as needed to move your shipment.
 - SMS, WhatsApp and email providers, to deliver messages. WhatsApp updates are sent only if you opt in.
 
 ## How we protect it
@@ -180,7 +254,8 @@ ID and tax documents are deleted {retention_days} days after your file closes. F
 ## Your rights
 You can ask to see, correct or delete your data, or object to how we use it, by writing to {email}. You can also complain to the Nigeria Data Protection Commission.`,
   signup_intro: "Manage your shipments from anywhere in the world: quotes, documents, payments and every stage in one place.",
-  app_intro: "Track your car, pay bills and message our team from your home screen. The app is free, takes a few seconds to add, and updates itself.",
+  nav_shipments: "My shipments",
+  app_intro: "Track your shipments, pay bills and message our team from your home screen. The app is free, takes a few seconds to add, and updates itself.",
   app_android: `- Open this page in Chrome.
 - Tap Install app below, or tap the menu (three dots) and choose Install app.
 - Tap Install. The Clear Now Now icon appears on your home screen.`,
@@ -214,8 +289,9 @@ export const MESSAGES_DEFAULT: MessagesText = {
     extra_due: { subject: "Payment due", text: "{ref}: {label}, {amount}. Reason: {reason}. The official document is in your portal." },
     extra_review: { subject: "Please review an extra charge", text: "{ref}: we need your approval for an extra charge of {amount} ({label}). Reason: {reason}. Please review it in your portal." },
     refund_sent: { subject: "Refund sent", text: "{ref}: we have refunded {amount} ({reason}). Bank reference {reference}." },
-    port_warning: { subject: "Port charges warning", text: "{ref}: {detail}. Please settle anything outstanding so we can release your car before more charges build up." },
-    docs_needed: { subject: "Documents still needed", text: "{ref}: we still need {docs}. Upload them in the portal so we can keep your car moving." },
+    port_warning: { subject: "Port charges warning", text: "{ref}: {detail}. Please settle anything outstanding so we can release your shipment before more charges build up." },
+    doc_rejected: { subject: "Please upload a new copy", text: "{ref}: we couldn't accept your {doc}. {reason} Please upload a new copy in the portal." },
+    docs_needed: { subject: "Documents still needed", text: "{ref}: we still need {docs}. Upload them in the portal so we can keep your shipment moving." },
   },
 };
 
@@ -238,6 +314,7 @@ export const MESSAGE_HELP: Record<string, string> = {
   extra_review: "Extra that needs the client's approval. {ref} {label} {amount} {reason}",
   refund_sent: "Refund paid. {ref} {amount} {reason} {reference}",
   port_warning: "Before storage or demurrage starts, then daily. {ref} {detail}",
+  doc_rejected: "A document was not accepted. {ref} {doc} {reason}",
   docs_needed: "Missing documents reminder. {ref} {docs}",
 };
 

@@ -3,7 +3,8 @@ import { FxMarketButton, FxProposeForm, SettingsForm, TableEditor } from "@/comp
 import { requirePerm } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { dateTime } from "@/lib/format";
-import { currentFx, FX_LABEL, FX_NOTE } from "@/lib/fx";
+import { CURRENCIES, EXTRA_CURRENCIES } from "@/lib/currency";
+import { currentFx, FX_LABEL, FX_NOTE, fxCurrency } from "@/lib/fx";
 import { can } from "@/lib/roles";
 import type { FxKind } from "@/lib/types";
 
@@ -20,6 +21,7 @@ function Section({ title, note, children, id }: { title: string; note: string; c
 }
 
 const KINDS: FxKind[] = ["customs", "supplier", "customer"];
+const EXTRA: FxKind[] = EXTRA_CURRENCIES.map((c) => `customer_${c}` as FxKind);
 
 export default async function RatesPage() {
   const me = await requirePerm("rates.view", "/admin/rates");
@@ -35,6 +37,7 @@ export default async function RatesPage() {
     db.list("profiles"),
   ]);
   const fx = await Promise.all(KINDS.map((k) => currentFx(k)));
+  const fxExtra = await Promise.all(EXTRA.map((k) => currentFx(k)));
   const today = new Date().toISOString().slice(0, 10);
   const expired = [...freight, ...towing, ...delivery].filter((f) => f.valid_until && f.valid_until < today).length;
   const unverifiedRows = [...freight, ...towing, ...delivery].filter((f) => !f.verified_at).length;
@@ -99,13 +102,35 @@ export default async function RatesPage() {
             );
           })}
         </div>
+        <div className="mt-5 rounded-xl border border-dashed border-line p-4">
+          <p className="font-extrabold">Other currencies</p>
+          <p className="mt-0.5 text-xs text-ink-2">
+            Daily naira rates for charges priced in other currencies, such as later routes from Europe, the UK, China or Dubai. Clients see the charge in its own currency with the naira it converts to at this rate. Same rule: a second person approves each change.
+          </p>
+          <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            {EXTRA.map((k, i) => {
+              const r = fxExtra[i];
+              const cur = fxCurrency(k) as keyof typeof CURRENCIES;
+              return (
+                <div key={k} className="flex flex-col gap-2 rounded-xl bg-mist/60 p-3">
+                  <p className="text-sm font-extrabold">
+                    {CURRENCIES[cur].name} ({cur})
+                  </p>
+                  <p className={`text-xl font-extrabold ${r?.approved_by ? "" : "text-ink-2"}`}>{r ? `₦${Number(r.rate).toLocaleString()} per ${CURRENCIES[cur].symbol.trim()}1` : "Not set"}</p>
+                  {r && <p className="text-[11px] text-ink-2">From {r.effective_date} · {r.approved_by ? `approved by ${name(r.approved_by)}` : "waiting for approval"}</p>}
+                  {canPropose && <FxProposeForm kind={k} label={`${cur} rate`} />}
+                </div>
+              );
+            })}
+          </div>
+        </div>
         <details className="mt-4 text-sm">
           <summary className="cursor-pointer font-bold text-sea">History</summary>
           <ul className="mt-2 divide-y divide-line">
             {fxAll.map((r) => (
               <li key={r.id} className="flex flex-wrap justify-between gap-2 py-1.5">
                 <span>
-                  {FX_LABEL[r.kind].split(" (")[0]} ₦{Number(r.rate).toLocaleString()} from {r.effective_date} · {r.source}
+                  {(FX_LABEL[r.kind] ?? r.kind).split(" (")[0]} ₦{Number(r.rate).toLocaleString()} per {fxCurrency(r.kind)} from {r.effective_date} · {r.source}
                 </span>
                 <span className="text-xs text-ink-2">
                   {r.status}

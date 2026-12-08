@@ -17,7 +17,7 @@ export default async function AccountPage({ searchParams }: { searchParams: Prom
       </p>
       {!user.email_verified_at && (
         <form action={resendVerifyAction} className="mt-4 flex flex-wrap items-center gap-3 rounded-xl bg-amber/15 px-4 py-3 text-sm">
-          <span>{verify === "sent" ? "We sent a new confirmation link. Check your inbox and spam folder." : "Please confirm your email so we can reach you about your car."}</span>
+          <span>{verify === "sent" ? "We sent a new confirmation link. Check your inbox and spam folder." : "Please confirm your email so we can reach you about your shipments."}</span>
           <button className="btn-ghost !py-1.5 text-xs">Send the link again</button>
         </form>
       )}

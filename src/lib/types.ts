@@ -66,7 +66,11 @@ export type QuoteLine = {
   label: string;
   group: "shipping" | "clearing" | "delivery" | "fee";
   ngn: number;
+  /** The US$ amount, for lines priced in dollars. */
   usd?: number;
+  /** For lines priced in another currency: its code (e.g. "EUR") and amount in it. */
+  cur?: string;
+  amt?: number;
   pay: PayStage | "1+4";
   /** held = price held until expiry; estimate = set later by Customs / real bill; fixed = our fee */
   basis: "held" | "estimate" | "fixed";
@@ -265,6 +269,11 @@ export type DocumentRow = {
   /** Set when the file was removed under the retention rule; the record stays. */
   purged_at: string | null;
   created_at: string;
+  /** Staff check of this file: pending until our licensed agent marks it checked or rejected (with the reason). */
+  review_status: "pending" | "checked" | "rejected";
+  review_reason: string | null;
+  reviewed_by: string | null;
+  reviewed_at: string | null;
 };
 
 export type RateSetting = {
@@ -323,7 +332,9 @@ export type ReferenceValue = {
   usd: number;
 };
 
-export type FxKind = "customs" | "supplier" | "customer";
+/** US$ rates: customs, supplier, customer. Other currencies have one customer rate each, e.g. "customer_EUR". */
+export type UsdFxKind = "customs" | "supplier" | "customer";
+export type FxKind = UsdFxKind | "customer_EUR" | "customer_GBP" | "customer_CNY" | "customer_AED";
 /** One exchange rate entry. The current rate of a kind is the latest approved one. */
 export type FxRate = {
   id: string;

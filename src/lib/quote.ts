@@ -1,7 +1,7 @@
 import type {
   DeliveryZone,
   FreightLane,
-  FxKind,
+  UsdFxKind,
   QuoteInput,
   QuoteLine,
   QuoteResult,
@@ -17,7 +17,7 @@ export type RateBook = {
   settings: Record<string, number>;
   /** Setting keys that need the agent / finance to confirm and are not yet verified. */
   unverified?: string[];
-  fx?: Record<FxKind, FxState>;
+  fx?: Record<UsdFxKind, FxState>;
   freight: FreightLane[];
   towing: TowingZone[];
   delivery: DeliveryZone[];
@@ -140,7 +140,7 @@ export function computeQuote(input: QuoteInput, book: RateBook, now = new Date()
   };
   const fxC = fxs.customs.rate;
   const fxQ = fxs.customer.rate;
-  const used: FxKind[] = clear ? ["customs"] : ["customs", "customer"];
+  const used: UsdFxKind[] = clear ? ["customs"] : ["customs", "customer"];
   if (!dutyIncluded(input.service)) used.splice(used.indexOf("customs"), 1);
   for (const k of used) {
     if (fxs[k].expired) warnings.push(`The ${k === "customs" ? "Customs" : "customer quote"} exchange rate has expired.`);

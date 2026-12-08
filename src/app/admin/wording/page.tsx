@@ -36,7 +36,7 @@ export default async function WordingPage() {
   const labels = { ...DEFAULT_SERVICE_LABEL } as Record<Service, string>;
   const stages = Object.fromEntries(ALL_SERVICES.map((s) => [s, defaultStagesFor(s).map(({ key, no, title, proof, hint, days }) => ({ key, no, title, proof, hint, days }))])) as Parameters<typeof ContentEditor>[0]["stages"];
   const pay = Object.fromEntries(ALL_SERVICES.map((s) => [s, defaultPayStagesFor(s)])) as Parameters<typeof ContentEditor>[0]["pay"];
-  const docs = { ship: DOC_LISTS.ship.map(({ okey, label, required }) => ({ okey, label, required })), clear: DOC_LISTS.clear.map(({ okey, label, required }) => ({ okey, label, required })) };
+  const docs = { ship: DOC_LISTS.ship.map(({ okey, label, required }) => ({ okey, label, required })), clear: DOC_LISTS.clear.map(({ okey, label, required }) => ({ okey, label, required })), cargo: DOC_LISTS.cargo.map(({ okey, label, required }) => ({ okey, label, required })) };
   const liveLabels = Object.fromEntries(ALL_SERVICES.map((s) => [s, content.services?.[s]?.label || labels[s]])) as Record<Service, string>;
   return (
     <div className="mx-auto flex max-w-5xl flex-col gap-6 px-4 py-8">
@@ -56,7 +56,7 @@ export default async function WordingPage() {
       <Section id="home" title="Homepage" note="Headline, buttons, service tiles, service cards and promises. The stage list on the homepage comes from the Full service stages below.">
         <HomepageEditor value={home} defaults={HOMEPAGE_DEFAULT} readOnly={ro} />
       </Section>
-      <Section id="photos" title="Homepage photos" note="JPG, PNG or WebP under 4 MB. Use photos you own or have a licence for. Without a photo the built-in illustration shows.">
+      <Section id="photos" title="Homepage photos" note="JPG, PNG or WebP under 4 MB. Use photos you own or have a licence for. Without a banner photo the animated port illustration shows; without the other three, the built-in drawings show.">
         <PhotosEditor images={home.images} readOnly={ro} base={BASE_PATH} />
       </Section>
       <Section id="stages" title="Services, stages, payments and documents" note="Names and explanations clients see in their file, on quotes, receipts and the agreement.">

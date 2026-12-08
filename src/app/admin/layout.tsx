@@ -1,43 +1,68 @@
-import Link from "next/link";
+import { AdminShell, type IconName, type NavGroup } from "@/components/AdminShell";
 import { requireStaff } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { can, ROLE_LABEL, type Perm } from "@/lib/roles";
+import { logoutAction } from "../actions/auth";
 
-const NAV: [string, string, Perm][] = [
-  ["/admin", "Files", "shipments.view"],
-  ["/admin/approvals", "Approvals", "shipments.view"],
-  ["/admin/analytics", "Analytics", "analytics.view"],
-  ["/admin/finance", "Finance", "finance.view"],
-  ["/admin/rates", "Rates & FX", "rates.view"],
-  ["/admin/cargo", "Cargo enquiries", "cargo.manage"],
-  ["/admin/users", "Staff & users", "users.manage"],
-  ["/admin/roles", "Roles", "roles.manage"],
-  ["/admin/audit", "Audit log", "audit.view"],
-  ["/admin/settings", "Settings", "system.view"],
-  ["/admin/wording", "Wording", "system.view"],
-  ["/admin/launch", "Launch gate", "system.view"],
-  ["/admin/system", "System check", "system.view"],
+type Item = [href: string, label: string, perm: Perm | null, icon: IconName];
+const GROUPS: [string, Item[]][] = [
+  [
+    "Operations",
+    [
+      ["/admin", "Dashboard", null, "overview"],
+      ["/admin/files", "Client files", "shipments.view", "files"],
+      ["/admin/approvals", "Approvals", "shipments.view", "approvals"],
+      ["/admin/cargo", "Cargo enquiries", "cargo.manage", "cargo"],
+    ],
+  ],
+  [
+    "Money",
+    [
+      ["/admin/analytics", "Analytics", "analytics.view", "analytics"],
+      ["/admin/finance", "Finance", "finance.view", "finance"],
+      ["/admin/rates", "Rates & FX", "rates.view", "rates"],
+    ],
+  ],
+  [
+    "Team",
+    [
+      ["/admin/users", "Staff & users", "users.manage", "users"],
+      ["/admin/roles", "Roles & access", "roles.manage", "roles"],
+      ["/admin/audit", "Audit log", "audit.view", "audit"],
+    ],
+  ],
+  [
+    "Website & system",
+    [
+      ["/admin/wording", "Wording & photos", "system.view", "wording"],
+      ["/admin/settings", "Settings", "system.view", "settings"],
+      ["/admin/launch", "Launch gate", "system.view", "launch"],
+      ["/admin/system", "System check", "system.view", "system"],
+    ],
+  ],
 ];
 
 export default async function AdminLayout({ children }: { children: React.ReactNode }) {
   const me = await requireStaff();
   const pending = (await db.list("approvals", { where: { status: "pending" } })).filter((a) => a.requested_by !== me.id).length;
+  const groups: NavGroup[] = GROUPS.map(([title, items]) => ({
+    title,
+    items: items
+      .filter(([, , p]) => !p || can(me.role, p))
+      .map(([href, label, , icon]) => ({ href, label, icon, badge: href === "/admin/approvals" ? pending : undefined })),
+  })).filter((g) => g.items.length);
   return (
-    <div>
-      <div className="border-b border-line bg-mist">
-        <nav className="mx-auto flex max-w-6xl items-center gap-1 overflow-x-auto px-4 py-2 text-sm font-bold">
-          <span className="shrink-0 py-2 pr-3 text-ink-2">
-            Staff · {ROLE_LABEL[me.role]}
-          </span>
-          {NAV.filter(([, , p]) => can(me.role, p)).map(([href, label]) => (
-            <Link key={href} href={href} className="shrink-0 rounded-lg px-3 py-2 hover:bg-white">
-              {label}
-              {href === "/admin/approvals" && pending > 0 && <span className="ml-1.5 rounded-full bg-amber px-1.5 text-xs">{pending}</span>}
-            </Link>
-          ))}
-        </nav>
-      </div>
+    <AdminShell
+      groups={groups}
+      name={me.full_name}
+      role={ROLE_LABEL[me.role]}
+      topRight={
+        <form action={logoutAction}>
+          <button className="rounded-lg px-2.5 py-2 text-sm font-bold text-ink-2 hover:bg-mist hover:text-navy">Sign out</button>
+        </form>
+      }
+    >
       {children}
-    </div>
+    </AdminShell>
   );
 }
