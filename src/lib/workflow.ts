@@ -15,6 +15,9 @@ export function unmetGates(s: Shipment, b: Pick<ShipmentBundle, "payments" | "do
   const out: string[] = [];
   if (stage.key === "firm_quote" && s.firm_status !== "accepted")
     out.push(s.firm_status === "awaiting_client" ? "The client hasn't accepted the firm quote yet." : "Send the firm quote first. It completes once accepted.");
+  // Proof of delivery: the receiver's one-time code, signature and a photo, before the file can close.
+  if ((stage.key === "delivered" || stage.key === "released_port") && !s.pod?.verified_at)
+    out.push("Proof of delivery is not recorded yet: send the receiver's one-time code, then record their signature and a photo.");
   if (!gate) return out;
   const names = payStagesFor(s.service);
   for (const p of gate.pay) {

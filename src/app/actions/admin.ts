@@ -94,6 +94,7 @@ export async function completeStageAction(_: R, fd: FormData): Promise<R> {
   const arrived = str(fd, "arrived_at");
   if (arrived) patch.arrived_at = new Date(arrived).toISOString();
   else if (next.key === "arrived" && !s.arrived_at) patch.arrived_at = nowIso();
+  if (next.key === "empty_returned") patch.container_returned_at = nowIso();
   if (next.key === "arrived") {
     const pt = await getConfig("port_times");
     const term = patch.terminal ?? s.terminal ?? "";

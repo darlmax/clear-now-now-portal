@@ -4,7 +4,7 @@ import { requirePerm } from "@/lib/auth";
 import { ngn } from "@/lib/format";
 import { lastMonths, periods, profitAndLoss, shareOut } from "@/lib/pnl";
 import { can } from "@/lib/roles";
-import { getConfig } from "@/lib/settings";
+import { getConfig, shareFor } from "@/lib/settings";
 
 export const metadata = { title: "Staff · Profit Sharing" };
 
@@ -15,8 +15,8 @@ export default async function ProfitSharingPage({ searchParams }: { searchParams
   const months = lastMonths(6);
   const [{ statements }, ps] = await Promise.all([profitAndLoss([cur, ...months]), getConfig("profit_share")]);
   const A = statements[0];
-  const share = shareOut(A.netProfit, ps);
-  const monthly = statements.slice(1).map((s, i) => ({ m: months[i], s, sh: shareOut(s.netProfit, ps) }));
+  const share = shareOut(A.netProfit, { ...ps, ...shareFor(ps, cur.from.slice(0, 7)) });
+  const monthly = statements.slice(1).map((s, i) => ({ m: months[i], s, sh: shareOut(s.netProfit, { ...ps, ...shareFor(ps, months[i].from.slice(0, 7)) }) }));
   const canShare = can(me.role, "profitshare.manage");
   const placeholder = ps.partners.some((p) => p.name.includes("[to confirm]"));
   const tabs = financeTabs((p) => can(me.role, p));

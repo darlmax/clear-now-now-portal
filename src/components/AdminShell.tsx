@@ -27,6 +27,8 @@ const P: Record<string, string> = {
   system: "M3 12h4l3-8 4 16 3-8h4",
   site: "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18M3 12h18M12 3c2.5 2.5 3.5 5.5 3.5 9S14.5 18.5 12 21c-2.5-2.5-3.5-5.5-3.5-9S9.5 5.5 12 3",
   menu: "M4 6h16M4 12h16M4 18h16",
+  complaints: "M4 5h16v11H8l-4 4zm8 3v3m0 3h.01",
+  founders: "M12 3l8 4v5c0 4.5-3.4 8-8 9-4.6-1-8-4.5-8-9V7zm-3 9h6m-3-3v6",
   close: "M6 6l12 12M18 6L6 18",
   collapse: "M15 6l-6 6 6 6",
 };

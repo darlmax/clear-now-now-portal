@@ -2,7 +2,10 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { addUpdateAction, assignAction, completeStageAction, correctStageAction, portTimesAction, resolveIssueAction, reviewAction } from "@/app/actions/admin";
 import { markRefundPaidAction, recordActualAction, requestExtraBillAction, requestRefundAction, requestSupplierPaymentAction, submitTransferAction } from "@/app/actions/finance";
+import { containerDetailsAction } from "@/app/actions/cargo";
+import { confirmDeliveryAction, sendDeliveryCodeAction } from "@/app/actions/delivery";
 import { ActionForm, FirmQuoteForm, OverrideToggle } from "@/components/AdminControls";
+import { SignaturePad } from "@/components/SignaturePad";
 import { LiveRefresh } from "@/components/ShipmentClient";
 import { Documents, FirmQuotePanel, Messages, PaymentSchedule, PaymentsPanel, QuoteVsActual, ShipmentHeader, StageTimeline, Summary, WhatsNext } from "@/components/ShipmentView";
 import { APPROVAL_LABEL } from "@/lib/approvals";
@@ -110,6 +113,75 @@ export default async function AdminShipment({ params }: { params: Promise<{ id: 
                 {s.firm_status === "declined" && <b>The client declined. Call them, then send a revised figure. </b>}
               </p>
               <FirmQuoteForm shipmentId={s.id} lines={b.quote.lines} total={b.quote.total_ngn} threshold={threshold} current={s.firm_lines ? Object.fromEntries(s.firm_lines.map((l) => [l.key, l.ngn])) : null} blocked={firmBlocked} />
+            </Card>
+          )}
+
+          {s.cargo && (
+            <Card title="Container">
+              <p className="text-sm">
+                {s.cargo.container === "shared" ? "Shared container (part load)" : `${s.cargo.container} container`} · {s.cargo.commodity}
+                {s.cargo.hs_code ? ` · HS ${s.cargo.hs_code}` : ""} · enquiry {s.cargo.enquiry_ref}
+              </p>
+              {can(me.role, "updates.post") && (
+                <ActionForm action={containerDetailsAction} submit="Save container details" btn="btn-ghost !py-2" className="mt-2">
+                  <input type="hidden" name="id" value={s.id} />
+                  <div className="grid gap-2 sm:grid-cols-2">
+                    <input name="container_no" defaultValue={s.cargo.container_no} className="input" placeholder="Container number, e.g. MSCU1234567" />
+                    <input name="seal_no" defaultValue={s.cargo.seal_no} className="input" placeholder="Seal number" />
+                  </div>
+                </ActionForm>
+              )}
+              {s.container_returned_at && <p className="mt-2 text-sm font-bold text-green">Empty container returned {date(s.container_returned_at)}</p>}
+            </Card>
+          )}
+
+          {can(me.role, "stages.complete") && next && (next.key === "delivered" || next.key === "released_port" || next.key === "gate_out") && (
+            <Card title="Proof of delivery" tone={s.pod?.verified_at ? "" : "border-amber ring-2 ring-amber/30"}>
+              {s.pod?.verified_at ? (
+                <p className="text-sm">
+                  <b className="text-green">Confirmed</b> {dateTime(s.pod.verified_at)}: received by {s.pod.receiver}, code checked, signed
+                  {s.pod.signature_path && (
+                    <>
+                      {" "}
+                      (
+                      <a className="font-bold text-sea underline" target="_blank" href={fileHref(s.pod.signature_path) ?? undefined}>
+                        signature
+                      </a>
+                      ,{" "}
+                      <a className="font-bold text-sea underline" target="_blank" href={fileHref(s.pod.photo_path) ?? undefined}>
+                        photo
+                      </a>
+                      )
+                    </>
+                  )}
+                  . Recorded by {s.pod.by}.
+                </p>
+              ) : (
+                <div className="flex flex-col gap-4">
+                  <ActionForm action={sendDeliveryCodeAction} submit={s.pod?.otp_sent_at ? "Send a new code" : "Send the delivery code to the client"} btn="btn-ghost !py-2">
+                    <input type="hidden" name="shipment_id" value={s.id} />
+                    <p className="text-sm text-ink-2">
+                      Send it when the {s.cargo ? "truck" : "car"} sets off. The client gives the 6-digit code to the driver only once they have checked the delivery.
+                      {s.pod?.otp_sent_at ? ` Last sent ${dateTime(s.pod.otp_sent_at)}.` : ""}
+                    </p>
+                  </ActionForm>
+                  {s.pod?.otp_sent_at && (
+                    <ActionForm action={confirmDeliveryAction} submit="Confirm delivery">
+                      <input type="hidden" name="shipment_id" value={s.id} />
+                      <div className="grid gap-2 sm:grid-cols-2">
+                        <input name="code" inputMode="numeric" maxLength={6} className="input" placeholder="6-digit code from the receiver" />
+                        <input name="receiver" className="input" placeholder="Receiver's full name" />
+                      </div>
+                      <SignaturePad />
+                      <label className="text-sm font-bold">
+                        Photo of the handover
+                        <input type="file" name="photo" accept="image/*" capture="environment" className="input mt-1" />
+                      </label>
+                      <input name="note" className="input" placeholder="Condition notes (optional)" />
+                    </ActionForm>
+                  )}
+                </div>
+              )}
             </Card>
           )}
 
