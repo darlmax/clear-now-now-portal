@@ -9,6 +9,7 @@ import { requireStaff } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { dateTime, ngn, ngnShort } from "@/lib/format";
 import { can } from "@/lib/roles";
+import { periods, profitAndLoss } from "@/lib/pnl";
 import { getConfig } from "@/lib/settings";
 import { ALL_SERVICES, SERVICE_LABEL, stageByKey, stageTitle } from "@/lib/stages";
 import type { Shipment } from "@/lib/types";
@@ -288,7 +289,15 @@ export default async function Overview({ searchParams }: { searchParams: Promise
 
   if (seeBiz) {
     const days = sp.days ?? "90";
-    const [mixData, expenses, ps] = await Promise.all([analytics({ days }, now), db.list("expenses", { where: { status: "active" } }), getConfig("profit_share")]);
+    const months = periods("this_month");
+    const [mixData, expenses, ps, pnl] = await Promise.all([
+      analytics({ days }, now),
+      db.list("expenses", { where: { status: "active" } }),
+      getConfig("profit_share"),
+      profitAndLoss([months.cur, months.prev]),
+    ]);
+    const [feeNow, feePrev] = pnl.statements.map((x) => x.fees);
+    const feeChange = feePrev ? Math.round(((feeNow - feePrev) / feePrev) * 100) : null;
     const n = Number(days) || 0;
     const period = n === 365 ? "Last 12 months" : n ? `Last ${n} days` : "All time";
     const since = n ? new Date(now.getTime() - n * 86_400_000).toISOString().slice(0, 10) : "";
@@ -310,30 +319,86 @@ export default async function Overview({ searchParams }: { searchParams: Promise
           <p className="mb-4 rounded-xl bg-danger/10 px-4 py-3 text-sm font-semibold text-danger">Your role doesn&apos;t include that page. Ask the owner if you need it.</p>
         )}
         {head}
-        {strip()}
-        <div className={`mt-4 grid gap-4 ${seeSpend ? "lg:grid-cols-2" : ""}`}>
-          <Donut
-            title="Most used services"
-            period={period}
-            slices={serviceSlices(mixData.byService)}
-            centre={String(mixData.byService.reduce((t, r) => t + r.bookings, 0))}
-            unit={(v) => String(v)}
-            note="Bookings by service, with our fee earned on each."
-            more="/admin/analytics"
-            empty="No bookings in this period yet."
-          />
-          {seeSpend && (
+        <div className="mt-5 grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,25rem)]">
+          <div className="flex min-w-0 flex-col gap-4">
+            {strip(true)}
+            <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
+              <Kpi
+                href="/admin/files"
+                icon="files"
+                tone="navy"
+                label="Open files"
+                value={String(open.length)}
+                sub={`${open.filter((s) => s.status === "issue").length} with an issue`}
+              />
+              <Kpi
+                href="/admin/files?f=due"
+                icon="finance"
+                tone="amber"
+                label="Payments due"
+                value={ngnShort(dueTotal)}
+                sub={`${payments.length} bills · ${overdue.length} overdue`}
+              />
+              <Kpi
+                href="/admin/finance/pnl"
+                icon="analytics"
+                tone="green"
+                label="Fee received this month"
+                value={ngnShort(feeNow)}
+                sub={feeChange === null ? `So far in ${months.cur.label}` : `${feeChange >= 0 ? "▲" : "▼"} ${Math.abs(feeChange)}% on ${months.prev.label}`}
+              />
+              <Kpi
+                href="/admin/files?f=port"
+                icon="cargo"
+                tone={late.length ? "danger" : "sea"}
+                label="At the port"
+                value={String(portFiles.length)}
+                sub={late.length || soon.length ? `${late.length} past free days · ${soon.length} close` : "None near the free-day limit"}
+              />
+            </div>
+            <Panel title="Look at these first" action={<span className="rounded-full bg-mist px-2 py-0.5 text-xs font-bold text-ink-2">{alerts.length}</span>}>
+              {alerts.length === 0 ? (
+                <p className="py-6 text-center text-sm text-ink-2">All clear. Nothing needs attention right now.</p>
+              ) : (
+                <ul className="grid gap-1 sm:grid-cols-2">
+                  {alerts.map((al, i) => (
+                    <li key={i}>
+                      <Link href={al.href} className="flex items-center gap-3 rounded-xl p-2 text-sm hover:bg-mist">
+                        <span className={`grid size-8 shrink-0 place-items-center rounded-lg ${TONE[al.tone]}`}>
+                          <Icon name={al.icon} className="size-4" />
+                        </span>
+                        <span className="min-w-0 flex-1">{al.text}</span>
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </Panel>
+          </div>
+          <aside className="flex min-w-0 flex-col gap-4" aria-label="Services and spending">
             <Donut
-              title="Where we spend money"
+              title="Most used services"
               period={period}
-              slices={expenseSlices([...byGroup.values()])}
-              centre={ngnShort(spentTotal)}
-              unit={ngnShort}
-              note="Running costs by group. Client duty and freight are not included."
-              more={`/admin/finance/reports?r=expenses&p=custom&from=${since || "2020-01-01"}&to=${now.toISOString().slice(0, 10)}`}
-              empty="No expenses recorded in this period."
+              slices={serviceSlices(mixData.byService)}
+              centre={String(mixData.byService.reduce((t, r) => t + r.bookings, 0))}
+              unit={(v) => String(v)}
+              note="Bookings by service, with our fee earned on each."
+              more="/admin/analytics"
+              empty="No bookings in this period yet."
             />
-          )}
+            {seeSpend && (
+              <Donut
+                title="Where we spend money"
+                period={period}
+                slices={expenseSlices([...byGroup.values()])}
+                centre={ngnShort(spentTotal)}
+                unit={ngnShort}
+                note="Running costs by group. Client duty and freight are not included."
+                more={`/admin/finance/reports?r=expenses&p=custom&from=${since || "2020-01-01"}&to=${now.toISOString().slice(0, 10)}`}
+                empty="No expenses recorded in this period."
+              />
+            )}
+          </aside>
         </div>
         <div className="mt-6">
           <AnalyticsBody sp={sp} embedded />

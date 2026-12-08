@@ -42,8 +42,8 @@ export function Donut({
       {total === 0 ? (
         <p className="py-8 text-center text-sm text-ink-2">{empty}</p>
       ) : (
-        <div className="mt-3 flex flex-1 items-center gap-4">
-          <svg viewBox="0 0 100 100" className="size-28 shrink-0 sm:size-32" role="img" aria-label={`${title}: ${slices.map((r) => `${r.label} ${unit(r.value)}`).join(", ")}`}>
+        <div className="mt-3 flex flex-1 flex-col items-center gap-4 sm:flex-row lg:flex-col">
+          <svg viewBox="0 0 100 100" className="size-36 shrink-0" role="img" aria-label={`${title}: ${slices.map((r) => `${r.label} ${unit(r.value)}`).join(", ")}`}>
             <g transform="rotate(-90 50 50)">
               <circle cx="50" cy="50" r={R} fill="none" stroke="#eef2f7" strokeWidth="14" />
               {slices.map((r, i) => {
@@ -71,7 +71,7 @@ export function Donut({
               {centre}
             </text>
           </svg>
-          <ol className="flex min-w-0 flex-1 flex-col gap-1.5 text-sm">
+          <ol className="flex w-full min-w-0 flex-1 flex-col gap-1.5 text-sm">
             {slices.map((r, i) => (
               <li key={r.key} className="flex items-center gap-2" title={r.tip}>
                 <span className="w-3 text-xs font-bold text-ink-2 tabular-nums">{i + 1}</span>
@@ -79,7 +79,7 @@ export function Donut({
                 <span className="min-w-0 flex-1 truncate">{r.label}</span>
                 <span className="font-extrabold tabular-nums">{unit(r.value)}</span>
                 <span className="w-9 text-right text-xs text-ink-2 tabular-nums">{Math.round((r.value / total) * 100)}%</span>
-                {r.right && <span className="hidden w-14 text-right text-xs text-ink-2 tabular-nums sm:inline">{r.right}</span>}
+                {r.right && <span className="w-14 text-right text-xs text-ink-2 tabular-nums">{r.right}</span>}
               </li>
             ))}
           </ol>
