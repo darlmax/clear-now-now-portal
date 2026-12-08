@@ -49,7 +49,7 @@ export async function GET(req: Request, { params }: { params: Promise<{ path: st
   const staff = isStaff(user.role);
   if (!ship || (!staff && ship.user_id !== user.id)) return notFound();
   if (staff && !can(user.role, "shipments.view")) return notFound();
-  if (staff && staffMfaNeeded(user.mfa_enabled) && !user.mfa_ok) return notFound();
+  if (staff && staffMfaNeeded(user.mfa_enabled, user.role) && !user.mfa_ok) return notFound();
 
   const doc = (await db.list("documents", { where: { shipment_id: ship.id } })).find((d) => d.path === key);
   const sensitive = !!doc && SENSITIVE_KINDS.has(doc.kind);

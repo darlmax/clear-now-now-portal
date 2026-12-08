@@ -2,7 +2,7 @@ import "server-only";
 import fs from "node:fs";
 import path from "node:path";
 import mysql, { type Pool } from "mysql2/promise";
-import { ADMIN_EMAIL, ADMIN_PASSWORD, DB_MODE, IS_PRODUCTION, MYSQL, SEED_DEMO_DATA, STORAGE_DIR } from "./config";
+import { ADMIN_EMAIL, ADMIN_NAME, ADMIN_PASSWORD, DB_MODE, FOUNDER2, IS_PRODUCTION, MYSQL, SEED_DEMO_DATA, STORAGE_DIR } from "./config";
 import { hashPassword } from "./password";
 import { migrateData } from "./migrate";
 import { BOOL_COLS, DEFAULTS, JSON_COLS, PK, SCHEMA, TABLE_DEFS } from "./schema";
@@ -217,13 +217,21 @@ async function bootstrap() {
     if (!cred) {
       const id = uid();
       await raw.insert("credentials", { id, email: ADMIN_EMAIL, hash: hashPassword(ADMIN_PASSWORD), mfa_secret: null, mfa_enabled: false, disabled: false, created_at: nowIso() });
-      await raw.insert("profiles", { id, email: ADMIN_EMAIL, full_name: "Clear Now Now owner", phone: "", role: "owner", account_type: "individual", whatsapp_opt_in: false, active: true, email_verified_at: nowIso(), created_at: nowIso() });
+      await raw.insert("profiles", { id, email: ADMIN_EMAIL, full_name: ADMIN_NAME, phone: "", role: "owner", account_type: "individual", whatsapp_opt_in: false, active: true, email_verified_at: nowIso(), created_at: nowIso() });
     } else {
       // ADMIN_EMAIL is the founder's break-glass owner account: it is always an active owner.
       const p = await raw.get("profiles", { id: cred.id });
       if (p && (p.role !== "owner" || !p.active)) await raw.update("profiles", { id: cred.id }, { role: "owner", active: true });
+      // The old default name becomes the superadmin's own name.
+      if (p && ["Clear Now Now owner", "Superadmin", ""].includes(p.full_name)) await raw.update("profiles", { id: cred.id }, { full_name: ADMIN_NAME });
       if (cred.disabled) await raw.update("credentials", { id: cred.id }, { disabled: false });
     }
+  }
+  // Second founder (the owner's own login), created once. Its password is only used here; after that it is theirs.
+  if (FOUNDER2.email && FOUNDER2.password && !(await raw.get("credentials", { email: FOUNDER2.email }))) {
+    const id = uid();
+    await raw.insert("credentials", { id, email: FOUNDER2.email, hash: hashPassword(FOUNDER2.password), mfa_secret: null, mfa_enabled: false, disabled: false, created_at: nowIso() });
+    await raw.insert("profiles", { id, email: FOUNDER2.email, full_name: FOUNDER2.name || "Founder", phone: "", role: "owner", account_type: "individual", whatsapp_opt_in: false, active: true, email_verified_at: nowIso(), created_at: nowIso() });
   }
 }
 

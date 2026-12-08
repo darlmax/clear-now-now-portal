@@ -3,7 +3,8 @@ import QRCode from "qrcode";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { audit } from "@/lib/audit";
-import { createResetLink, endAllSessions, markSessionMfa, permOrError, requireUser, verifyMfa } from "@/lib/auth";
+import { markSessionMfa, permOrError, requireUser, verifyMfa } from "@/lib/auth";
+import { ownerGuard, requestProtected } from "@/lib/protected";
 import { decryptText, encryptText } from "@/lib/crypto";
 import { db, nowIso, uid } from "@/lib/db";
 import { hashPassword } from "@/lib/password";
@@ -17,7 +18,7 @@ type R = { error?: string; ok?: string } | undefined;
 const str = (fd: FormData, k: string, max = 200) => String(fd.get(k) ?? "").trim().slice(0, max);
 const safeNext = (n: string) => (n.startsWith("/") && !n.startsWith("//") ? n : "/admin");
 
-/** Change a person's role. Owner only; every change is logged and their sessions end. */
+/** Change a person's role. A proposal: both founders must approve before it applies. */
 export async function setRoleAction(_: R, fd: FormData): Promise<R> {
   const a = await permOrError("users.manage");
   if ("error" in a) return a;
@@ -27,16 +28,15 @@ export async function setRoleAction(_: R, fd: FormData): Promise<R> {
   if (role !== "customer" && !staffRoles().includes(role)) return { error: "Choose a role." };
   const p = await db.get("profiles", { id });
   if (!p) return { error: "User not found." };
-  if ((role === "owner" || normRole(p.role) === "owner") && normRole(a.user.role) !== "owner") return { error: "Only an owner can give or take away the Owner role." };
+  const guard = ownerGuard(a.user, p, role);
+  if (guard) return { error: guard };
   if (p.role === role) return { ok: "No change." };
-  await db.update("profiles", { id }, { role });
-  await endAllSessions(id);
-  await audit(a.user, "user.role_changed", "user", id, { before: { role: p.role }, after: { role }, reason: str(fd, "reason") || null });
+  const r = await requestProtected(a.user, { action: "role_set", user_id: id, role }, `Change ${p.full_name} from ${ROLE_LABEL[p.role]} to ${ROLE_LABEL[role]}`, str(fd, "reason"));
   revalidatePath("/admin/users");
-  return { ok: `${p.full_name} is now ${ROLE_LABEL[role]}. They must sign in again${isStaff(role) ? " and set up MFA" : ""}.` };
+  return r;
 }
 
-/** Switch a departing person's access off (history stays), or back on. */
+/** Switch a departing person's access off (history stays), or back on. Both founders approve. */
 export async function setActiveAction(_: R, fd: FormData): Promise<R> {
   const a = await permOrError("users.manage");
   if ("error" in a) return a;
@@ -45,15 +45,14 @@ export async function setActiveAction(_: R, fd: FormData): Promise<R> {
   if (id === a.user.id) return { error: "You can't switch off your own access." };
   const p = await db.get("profiles", { id });
   if (!p) return { error: "User not found." };
-  await db.update("profiles", { id }, { active });
-  await db.update("credentials", { id }, { disabled: !active });
-  if (!active) await endAllSessions(id);
-  await audit(a.user, active ? "user.reactivated" : "user.deactivated", "user", id, { before: { active: p.active }, after: { active }, reason: str(fd, "reason") || null });
+  const guard = ownerGuard(a.user, p, undefined, { deactivate: !active });
+  if (guard) return { error: guard };
+  const r = await requestProtected(a.user, { action: "user_active", user_id: id, active }, `${active ? "Switch on" : "Switch off"} ${p.full_name}'s access`, str(fd, "reason"));
   revalidatePath("/admin/users");
-  return { ok: active ? `${p.full_name} can sign in again.` : `${p.full_name}'s access is off and all their sessions ended.` };
+  return r;
 }
 
-/** Add a staff member: creates the account and emails them a link to choose a password. */
+/** Add a staff member: both founders approve, then the account is created and they are emailed a link. */
 export async function addStaffAction(_: R, fd: FormData): Promise<R> {
   const a = await permOrError("users.manage");
   if ("error" in a) return a;
@@ -63,48 +62,30 @@ export async function addStaffAction(_: R, fd: FormData): Promise<R> {
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return { error: "Enter a valid email." };
   if (!full_name) return { error: "Enter their name." };
   if (!staffRoles().includes(role)) return { error: "Choose a role." };
-  if (role === "owner" && normRole(a.user.role) !== "owner") return { error: "Only an owner can add another owner." };
+  if (role === "owner" && normRole(a.user.role) !== "owner") return { error: "Only a founder can propose another founder." };
   const existing = await db.get("credentials", { email });
   if (existing) {
     const p = await db.get("profiles", { id: existing.id });
-    if (p && normRole(p.role) === "owner" && normRole(a.user.role) !== "owner") return { error: "Only an owner can change another owner's role." };
-    if (p && p.role !== role) {
-      await db.update("profiles", { id: p.id }, { role, active: true });
-      await db.update("credentials", { id: p.id }, { disabled: false });
-      await endAllSessions(p.id);
-      await audit(a.user, "user.role_changed", "user", p.id, { before: { role: p.role }, after: { role } });
-    }
-    revalidatePath("/admin/users");
-    return { ok: `${email} already had an account; it is now ${ROLE_LABEL[role]}.` };
+    if (p && normRole(p.role) === "owner" && normRole(a.user.role) !== "owner") return { error: "Only a founder can propose changes to a founder account." };
   }
-  const id = uid();
-  await db.insert("credentials", { id, email, hash: hashPassword(randomBytes(24).toString("base64url")), mfa_secret: null, mfa_enabled: false, disabled: false, created_at: nowIso() });
-  await db.insert("profiles", { id, email, full_name, phone: str(fd, "phone", 30), role, account_type: "individual", whatsapp_opt_in: false, active: true, email_verified_at: null, created_at: nowIso() });
-  const link = await createResetLink(email);
-  if (link)
-    await sendEmail(
-      id,
-      email,
-      "Your Clear Now Now staff account",
-      `Hello ${full_name},\n\n${a.user.full_name} added you to the Clear Now Now portal as ${ROLE_LABEL[role]}.\n\nChoose your password within one hour here:\n${link.url}\n\nAfter that you'll set up an authenticator app (Google Authenticator, Microsoft Authenticator or Authy) for sign-in codes.`,
-      { private: true },
-    );
-  await audit(a.user, "user.staff_added", "user", id, { after: { email, role } });
+  const r = await requestProtected(a.user, { action: "staff_add", email, full_name, phone: str(fd, "phone", 30), role }, `Add ${full_name} (${email}) as ${ROLE_LABEL[role]}`, str(fd, "reason"));
   revalidatePath("/admin/users");
-  return { ok: `Added. ${email} has been emailed a link to set a password (valid one hour).` };
+  return r;
 }
 
-/** Lost phone: the owner clears someone's authenticator so they set it up again at next sign-in. */
+/** Lost phone: clears someone's authenticator so they set it up again. Both founders approve. */
 export async function resetMfaAction(_: R, fd: FormData): Promise<R> {
   const a = await permOrError("users.manage");
   if ("error" in a) return a;
   const id = str(fd, "user_id");
-  if (id === a.user.id) return { error: "Ask another owner to reset your own MFA." };
-  await db.update("credentials", { id }, { mfa_secret: null, mfa_enabled: false });
-  await endAllSessions(id);
-  await audit(a.user, "user.mfa_reset", "user", id, { reason: str(fd, "reason") || null });
+  if (id === a.user.id) return { error: "Ask the other founder to reset your own authenticator." };
+  const p = await db.get("profiles", { id });
+  if (!p) return { error: "User not found." };
+  const guard = ownerGuard(a.user, p);
+  if (guard) return { error: guard };
+  const r = await requestProtected(a.user, { action: "mfa_reset", user_id: id }, `Reset ${p.full_name}'s authenticator`, str(fd, "reason"));
   revalidatePath("/admin/users");
-  return { ok: "MFA reset. They'll set it up again when they next sign in." };
+  return r;
 }
 
 /* ---------------- The signed-in staff member's own MFA ---------------- */

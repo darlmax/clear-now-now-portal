@@ -32,26 +32,38 @@ export const STORAGE_DIR = path.resolve(/*turbopackIgnore: true*/ env("STORAGE_D
 /* ---------- Sign-in ---------- */
 export const ADMIN_EMAIL = env("ADMIN_EMAIL").toLowerCase();
 export const ADMIN_PASSWORD = env("ADMIN_PASSWORD");
+/** Name shown for the superadmin (the portal greets them by it). */
+export const ADMIN_NAME = env("ADMIN_NAME") || "Darlington";
 export const SEED_DEMO_DATA = !IS_PRODUCTION && /^(1|yes|true)$/i.test(env("SEED_DEMO_DATA", DEMO_MODE ? "yes" : "no"));
 /**
  * Staff authenticator-app step (the QR code / 6-digit code), set by REQUIRE_STAFF_MFA:
- *  - "yes" (default): every staff sign-in needs a code; staff without an app are sent to set one up.
+ *  - "owners" (default): only Owner accounts (the founders and the superadmin) need a code; other staff
+ *    and clients sign in with email and password.
+ *  - "yes": every staff sign-in needs a code; staff without an app are sent to set one up.
  *  - "optional": only staff who already set up an app are asked; nobody is made to set one up.
  *  - "no": never asked, not even staff who set one up. Sign-in is email and password only.
  * Turned off, it shows as a red item in Staff > System check and Launch readiness, because the
  * owner's review asks for staff MFA before launch. Switch it back on by setting "yes".
  */
-export const STAFF_MFA_MODE: "required" | "optional" | "off" = (() => {
-  const v = env("REQUIRE_STAFF_MFA", DEMO_MODE ? "no" : "yes").toLowerCase();
+export const STAFF_MFA_MODE: "required" | "owners" | "optional" | "off" = (() => {
+  const v = env("REQUIRE_STAFF_MFA", DEMO_MODE ? "no" : "owners").toLowerCase();
   if (/^(0|no|false|off)$/.test(v)) return "off";
   if (/^optional$/.test(v)) return "optional";
+  if (/^(owners?|admins?|founders?)$/.test(v)) return "owners";
   return "required";
 })();
 /** True when every staff sign-in must pass an authenticator code. */
 export const REQUIRE_STAFF_MFA = STAFF_MFA_MODE === "required";
 /** Whether this staff member must enter an authenticator code, given whether they have set one up. */
-export const staffMfaNeeded = (mfaEnabled: boolean | null | undefined) =>
-  STAFF_MFA_MODE === "required" || (STAFF_MFA_MODE === "optional" && !!mfaEnabled);
+export const staffMfaNeeded = (mfaEnabled: boolean | null | undefined, role?: string | null) =>
+  STAFF_MFA_MODE === "required" ||
+  (STAFF_MFA_MODE === "owners" && (role === "owner" || role === "admin" || !!mfaEnabled)) ||
+  (STAFF_MFA_MODE === "optional" && !!mfaEnabled);
+
+/** The superadmin: the founder account from ADMIN_EMAIL. It can't be switched off, demoted or deleted. */
+export const isSuperadminEmail = (email: string | null | undefined) => !!ADMIN_EMAIL && (email ?? "").toLowerCase() === ADMIN_EMAIL;
+/** A second founder account created on first start (the owner's own login), from FOUNDER2_* settings. */
+export const FOUNDER2 = { email: env("FOUNDER2_EMAIL").toLowerCase(), name: env("FOUNDER2_NAME"), password: env("FOUNDER2_PASSWORD") };
 
 /* ---------- Documents ---------- */
 /** 64 hex characters (32 bytes). Encrypts uploaded files at rest. Required in production. */

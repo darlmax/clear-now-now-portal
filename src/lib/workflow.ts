@@ -6,12 +6,12 @@ import type { Payment, Shipment } from "./types";
 const DAY = 86_400_000;
 const addDays = (iso: string | Date, n: number) => new Date(new Date(iso).getTime() + n * DAY).toISOString();
 
-export const nextStage = (s: Shipment): StageDef | null => stagesFor(s.service).find((x) => x.no === s.current_stage + 1) ?? null;
+export const nextStage = (s: Shipment): StageDef | null => stagesFor(s.service, s.cargo).find((x) => x.no === s.current_stage + 1) ?? null;
 
 /** What must be true before the next stage can complete. Empty list = clear to go. */
 export function unmetGates(s: Shipment, b: Pick<ShipmentBundle, "payments" | "documents">, cfg: GateConfig | null | undefined, stage = nextStage(s)): string[] {
   if (!stage) return [];
-  const gate = gatesFor(s.service, cfg)[stage.key];
+  const gate = gatesFor(s.service, cfg, s.cargo)[stage.key];
   const out: string[] = [];
   if (stage.key === "firm_quote" && s.firm_status !== "accepted")
     out.push(s.firm_status === "awaiting_client" ? "The client hasn't accepted the firm quote yet." : "Send the firm quote first. It completes once accepted.");
@@ -22,7 +22,7 @@ export function unmetGates(s: Shipment, b: Pick<ShipmentBundle, "payments" | "do
     if (!bills.length) out.push(`Payment ${p} (${names[p].short}) has not been billed yet.`);
     else if (bills.some((x) => x.status !== "paid")) out.push(`Payment ${p} (${names[p].short}) is not paid yet.`);
   }
-  const labels = Object.fromEntries(docChecklist(s.service).map((d) => [d.kind, d.label]));
+  const labels = Object.fromEntries(docChecklist(s.service, s.cargo).map((d) => [d.kind, d.label]));
   for (const kind of gate.docs) if (!b.documents.some((d) => d.kind === kind && !d.purged_at)) out.push(`Missing document: ${labels[kind] ?? kind}.`);
   if (gate.review && (s.review_status === "pending" || s.review_status === "rejected"))
     out.push(s.review_status === "rejected" ? "The licensed agent did not pass the manual review." : "Manual review by the licensed agent is still open.");
@@ -45,7 +45,7 @@ export function whatsNext(s: Shipment, b: Pick<ShipmentBundle, "payments" | "doc
   }
   const next = nextStage(s);
   if (!next) return null;
-  const missing = docChecklist(s.service).filter((d) => d.required && !b.documents.some((x) => x.kind === d.kind && !x.purged_at));
+  const missing = docChecklist(s.service, s.cargo).filter((d) => d.required && !b.documents.some((x) => x.kind === d.kind && !x.purged_at));
   if (next.key === "docs_checked" && missing.length)
     return { title: "Upload your documents", party: "You", detail: `Still needed: ${missing.map((d) => d.label.split(" (")[0].split(".")[0]).join(", ")}.`, amount: null, eta: null, urgent: true };
   const last = [...b.events].reverse().find((e) => e.kind === "completed");
@@ -56,7 +56,7 @@ export function whatsNext(s: Shipment, b: Pick<ShipmentBundle, "payments" | "doc
 /** Estimated finish date (a target, not a promise): remaining stage days from the last completed stage. */
 export function estimatedFinish(s: Shipment, b: Pick<ShipmentBundle, "events">) {
   if (s.status === "completed") return null;
-  const remaining = stagesFor(s.service).filter((x) => x.no > s.current_stage).reduce((a, x) => a + x.days, 0);
+  const remaining = stagesFor(s.service, s.cargo).filter((x) => x.no > s.current_stage).reduce((a, x) => a + x.days, 0);
   const last = [...b.events].reverse().find((e) => e.kind === "completed");
   return addDays(last?.created_at ?? new Date(), remaining);
 }
@@ -75,7 +75,7 @@ export type PortClock = {
 /** Port time: terminal storage, shipping-line demurrage and container detention, tracked separately. */
 export function portClock(s: Shipment, pt: PortTimes, now = new Date()): PortClock | null {
   if (!weClear(s.service) || !s.arrived_at || s.status === "completed") return null;
-  const released = stagesFor(s.service).find((x) => x.key === "terminal_release");
+  const released = stagesFor(s.service, s.cargo).find((x) => x.key === "terminal_release");
   if (released && s.current_stage >= released.no) return null;
   const termFree = s.free_days_terminal ?? pt.terminals[s.terminal ?? ""] ?? 3;
   const lineFree = s.free_days_line ?? pt.line_free_days;

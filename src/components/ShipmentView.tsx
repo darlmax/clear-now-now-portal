@@ -1,3 +1,4 @@
+import { fileTitle } from "@/lib/file-title";
 import { foreignOf, foreignTotals, money, rateText } from "@/lib/currency";
 import Link from "next/link";
 import { clientExtraDecisionAction } from "@/app/actions/finance";
@@ -26,7 +27,7 @@ function Check() {
 const short = (iso: string | null | undefined) => (iso ? new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "Africa/Lagos" }) : "");
 
 export function ShipmentHeader({ s, b, pt }: { s: Shipment; b: ShipmentBundle; pt: PortTimes }) {
-  const stages = stagesFor(s.service);
+  const stages = stagesFor(s.service, s.cargo);
   const total = stages.length;
   const stage = stages.find((x) => x.no === s.current_stage);
   const clock = portClock(s, pt);
@@ -39,9 +40,9 @@ export function ShipmentHeader({ s, b, pt }: { s: Shipment; b: ShipmentBundle; p
             {s.ref} · {SERVICE_LABEL[s.service]}
           </p>
           <h1 className="mt-1 text-2xl font-extrabold tracking-tight sm:text-3xl">
-            {s.vehicle.year} {s.vehicle.make} {s.vehicle.model}
+            {fileTitle(s)}
           </h1>
-          <p className="mt-0.5 font-mono text-xs break-all text-white/60">VIN {s.vehicle.vin}</p>
+          <p className="mt-0.5 font-mono text-xs break-all text-white/60">{s.cargo ? `Container ${s.cargo.container_no || "number to follow"}` : `VIN ${s.vehicle.vin}`}</p>
         </div>
         <div className="flex flex-wrap gap-2">
           {s.status === "issue" && <span className="rounded-full bg-amber px-3 py-1 text-xs font-extrabold text-navy">Issue raised</span>}
@@ -253,7 +254,7 @@ function latest(evs: StageEvent[], ev: StageEvent) {
 }
 
 export function StageTimeline({ s, b, staff, correctForm }: { s: Shipment; b: ShipmentBundle; staff?: boolean; correctForm?: (e: StageEvent) => React.ReactNode }) {
-  const stages = stagesFor(s.service);
+  const stages = stagesFor(s.service, s.cargo);
   return (
     <section className="card p-5">
       <h2 className="mb-1 text-lg font-extrabold">Every stage, with proof</h2>
@@ -469,7 +470,7 @@ export function Documents({ s, b, canUpload, me }: { s: Shipment; b: ShipmentBun
   const staff = isStaff(me.role);
   const mayOpenSensitive = !staff || can(me.role, "docs.sensitive");
   const mayReview = staff && can(me.role, "docs.sensitive");
-  const list = docChecklist(s.service);
+  const list = docChecklist(s.service, s.cargo);
   const rows = list.map((d) => {
     const files = b.documents.filter((x) => x.kind === d.kind && !x.purged_at);
     const latest = files[files.length - 1];

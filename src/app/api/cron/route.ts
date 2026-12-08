@@ -1,3 +1,4 @@
+import { fileTitle } from "@/lib/file-title";
 import { timingSafeEqual } from "node:crypto";
 import { NextResponse } from "next/server";
 import { audit } from "@/lib/audit";
@@ -82,7 +83,7 @@ export async function GET(req: Request) {
       await db.update("shipments", { id: s.id }, { port_alert_day: c.day + 1 });
       const which = (c.storageDaysLeft ?? 99) <= (c.demurrageDaysLeft ?? 99) ? "terminal storage" : "shipping-line demurrage";
       const msg = left < 0 ? `${which} has been running for ${-left} day(s)` : left === 0 ? `${which} starts today` : `${which} starts in ${left} day(s)`;
-      await notifyStaff(`Port time on ${s.ref}: ${msg}`, `${s.vehicle.year} ${s.vehicle.make} ${s.vehicle.model}, day ${c.day} at ${s.terminal ?? "terminal not set"}.`, `/admin/shipments/${s.id}`);
+      await notifyStaff(`Port time on ${s.ref}: ${msg}`, `${fileTitle(s)}, day ${c.day} at ${s.terminal ?? "terminal not set"}.`, `/admin/shipments/${s.id}`);
       await notifyClient(s.user_id, "port_warning", { ref: s.ref, detail: msg }, `/shipments/${s.id}`);
       done.push(`port ${s.ref} ${msg}`);
     }
@@ -92,11 +93,11 @@ export async function GET(req: Request) {
   await job("document reminders", async () => {
     const every = Number((await db.get("rate_settings", { key: "doc_reminder_days" }))?.value) || 2;
     for (const s of ships) {
-      const checked = stageByKey(s.service, "docs_checked");
+      const checked = stageByKey(s.service, "docs_checked", s.cargo);
       if (checked && s.current_stage >= checked.no) continue;
       if (s.last_doc_reminder_at && daysBetween(s.last_doc_reminder_at, now) < every) continue;
       const docs = await db.list("documents", { where: { shipment_id: s.id } });
-      const missing = docChecklist(s.service).filter((d) => d.required && !docs.some((x) => x.kind === d.kind && x.review_status !== "rejected"));
+      const missing = docChecklist(s.service, s.cargo).filter((d) => d.required && !docs.some((x) => x.kind === d.kind && x.review_status !== "rejected"));
       if (!missing.length) continue;
       await notifyClient(s.user_id, "docs_needed", { ref: s.ref, docs: missing.map((m) => m.label.split(". ")[0]).join(", ") }, `/shipments/${s.id}#documents`);
       await db.update("shipments", { id: s.id }, { last_doc_reminder_at: nowIso() });

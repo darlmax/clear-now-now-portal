@@ -40,7 +40,7 @@ export default async function AdminShipment({ params }: { params: Promise<{ id: 
   const names = payStagesFor(s.service);
   const lines = b.quote ? baselineLines(s, b.quote.lines) : [];
   const billDefault = next?.pay && b.quote && !b.payments.some((p) => p.kind === "stage" && p.pay_stage === next.pay && p.status !== "void") ? { amount: billFromQuote(lines, next.pay, s.service), label: names[next.pay].covers } : null;
-  const firmNo = stagesFor(s.service).find((x) => x.key === "firm_quote")!.no;
+  const firmNo = stagesFor(s.service, s.cargo).find((x) => x.key === "firm_quote")!.no;
   const showFirm = b.quote && s.current_stage < firmNo && can(me.role, "firmquote.send");
   const firmBlocked: string[] = [];
   if (showFirm && b.quote) {

@@ -1,4 +1,5 @@
 "use server";
+import { fileTitle } from "@/lib/file-title";
 import { revalidatePath } from "next/cache";
 import { audit } from "@/lib/audit";
 import { permOrError } from "@/lib/auth";
@@ -26,7 +27,7 @@ const file = (fd: FormData, k = "file") => {
   return f instanceof File && f.size > 0 ? f : null;
 };
 const str = (fd: FormData, k: string, max = 1000) => String(fd.get(k) ?? "").trim().slice(0, max);
-const vehicle = (s: Shipment) => `${s.vehicle.year} ${s.vehicle.make} ${s.vehicle.model}`;
+const vehicle = (s: Shipment) => fileTitle(s);
 
 async function addStageBill(s: Shipment, pay: PayStage, amount: number, label: string, by: string) {
   const days = await setting("bill_due_days", 3);
@@ -99,7 +100,7 @@ export async function completeStageAction(_: R, fd: FormData): Promise<R> {
     patch.free_days_terminal = s.free_days_terminal ?? pt.terminals[term] ?? null;
     patch.free_days_line = s.free_days_line ?? pt.line_free_days;
   }
-  if (next.no === stagesFor(s.service).length) patch.status = "completed";
+  if (next.no === stagesFor(s.service, s.cargo).length) patch.status = "completed";
   if (s.delay_reason && fd.get("clear_delay") === "on") Object.assign(patch, { delay_reason: null, delay_party: null, revised_eta: null });
 
   // Only moves on if nobody else moved it first.
@@ -194,7 +195,7 @@ export async function addUpdateAction(_: R, fd: FormData): Promise<R> {
   const party = str(fd, "delay_party", 80);
   const revised = str(fd, "revised_eta");
   if (kind === "delay" && (!party || !revised)) return { error: "For a delay, say who is responsible and the revised date." };
-  const stage = Math.min(s.current_stage + 1, stagesFor(s.service).length);
+  const stage = Math.min(s.current_stage + 1, stagesFor(s.service, s.cargo).length);
   await db.insert(
     "stage_events",
     stageEvent({ id: uid(), shipment_id: s.id, stage, kind, note, proof_path: saved?.path ?? null, proof_name: saved?.name ?? null, created_by: a.user.id, actor_name: a.user.full_name, reason: kind === "delay" ? `${party}; revised ${revised}` : null, created_at: nowIso() }),
@@ -226,7 +227,7 @@ export async function sendFirmQuoteAction(_: R, fd: FormData): Promise<R> {
   if ("error" in a) return a;
   const s = await db.get("shipments", { id: str(fd, "shipment_id") });
   if (!s) return { error: "Shipment not found." };
-  const firmNo = stagesFor(s.service).find((x) => x.key === "firm_quote")!.no;
+  const firmNo = stagesFor(s.service, s.cargo).find((x) => x.key === "firm_quote")!.no;
   if (s.current_stage >= firmNo) return { error: "The firm quote stage is already complete." };
   if (s.review_status === "pending" || s.review_status === "rejected") return { error: "The licensed agent's manual review must be cleared first." };
   const q = await db.get("quotes", { id: s.quote_id });

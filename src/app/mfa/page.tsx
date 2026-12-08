@@ -12,7 +12,7 @@ export default async function MfaPage({ searchParams }: { searchParams: Promise<
   const { next } = await searchParams;
   const u = await requireUser("/mfa");
   if (!isStaff(u.role)) redirect("/dashboard");
-  if (!staffMfaNeeded(u.mfa_enabled)) redirect(safe(next));
+  if (!staffMfaNeeded(u.mfa_enabled, u.role)) redirect(safe(next));
   if (!u.mfa_enabled) redirect(`/mfa/setup?next=${encodeURIComponent(safe(next))}`);
   if (u.mfa_ok) redirect(safe(next));
   return (

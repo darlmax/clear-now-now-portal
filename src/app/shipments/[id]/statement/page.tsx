@@ -1,3 +1,4 @@
+import { fileTitle } from "@/lib/file-title";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Logo } from "@/components/Logo";
@@ -48,7 +49,7 @@ export default async function StatementPage({ params }: { params: Promise<{ id: 
         </div>
         <h1 className="mt-5 text-2xl font-extrabold">{L.settled ? "Final statement" : "Statement so far"}</h1>
         <p className="text-sm text-ink-2">
-          {s.ref} · {s.vehicle.year} {s.vehicle.make} {s.vehicle.model} · VIN {s.vehicle.vin} · {SERVICE_LABEL[s.service]} · importer {s.consignee_name} · {date(new Date().toISOString())}
+          {s.ref} · {fileTitle(s)} · {s.cargo ? `Container ${s.cargo.container_no || "number to follow"}` : `VIN ${s.vehicle.vin}`} · {SERVICE_LABEL[s.service]} · importer {s.consignee_name} · {date(new Date().toISOString())}
         </p>
         {!L.settled && <p className="mt-3 rounded-lg bg-amber/15 px-3 py-2 text-sm">Some costs are not final yet. Lines without an actual figure still use the quoted amount.</p>}
 

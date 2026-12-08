@@ -24,10 +24,11 @@ export type StageKey =
   | "gate_out"
   | "delivered"
   | "docs_handover"
-  | "released_port";
+  | "released_port"
+  | "empty_returned";
 
 /** Who has to act for a stage to complete. Shown on the client's "What happens next" card. */
-export type Party = "Clear Now Now" | "You" | "Nigeria Customs" | "Your bank" | "Shipping line" | "Terminal" | "Our US partner" | "Licensed agent";
+export type Party = "Clear Now Now" | "You" | "Nigeria Customs" | "Your bank" | "Shipping line" | "Terminal" | "Our US partner" | "Our origin partner" | "Licensed agent";
 
 export type StageDef = {
   no: number;
@@ -63,7 +64,22 @@ const S: Record<StageKey, Base> = {
   delivered: { key: "delivered", title: "Delivered", proof: "Handover photos, signed note, paper pack", party: "Clear Now Now", days: 1 },
   docs_handover: { key: "docs_handover", title: "Documents handed over", proof: "Signed handover checklist", party: "Clear Now Now", days: 2 },
   released_port: { key: "released_port", title: "Released to you at the port", proof: "Signed release note, paper pack", party: "You", days: 1 },
+  empty_returned: { key: "empty_returned", title: "Empty container returned", proof: "Empty return (ERA) receipt, deposit refund request", party: "Clear Now Now", days: 3, hint: "Container detention runs until the empty box is back with the shipping line." },
 };
+
+/** Container and general cargo: same engine, cargo wording, and the empty container's return at the end. */
+const CARGO_TITLES: Partial<Record<StageKey, Partial<Base>>> = {
+  docs_checked: { title: "Commercial documents checked", proof: "Commercial invoice, packing list, bill of lading, HS code and permits checked by the licensed agent" },
+  us_pickup: { title: "Cargo collected at origin", proof: "Collection note, photos, packing list", party: "Our origin partner" },
+  export_filed: { title: "Export papers filed at origin", proof: "Export declaration, booking confirmation", party: "Our origin partner" },
+  sailed: { title: "Container loaded and sailed", proof: "Container and seal number, bill of lading, vessel and ETA" },
+  arrived: { title: "Container arrived in Lagos", proof: "Vessel discharge, terminal name" },
+  examination: { title: "Customs examination of the container", proof: "Examination record, any debit note" },
+  gate_out: { title: "Container out of the port", proof: "Gate pass, truck and driver details" },
+  delivered: { title: "Delivered and unloaded", proof: "Receiver's one-time code, signature and photos" },
+  released_port: { title: "Container released to you at the port", proof: "Signed release note, paper pack" },
+};
+type CargoArg = { container: string } | null | undefined | false;
 
 const LISTS: Record<Service, StageKey[]> = {
   full: ["booked", "docs_checked", "firm_quote", "form_m", "us_pickup", "export_filed", "sailed", "paar", "duty_paid", "arrived", "examination", "customs_release", "terminal_release", "gate_out", "delivered"],
@@ -96,21 +112,28 @@ const PAY_OVERRIDES: Partial<Record<Service, Partial<Record<StageKey, PayStage |
   ship_support: { paar: null, arrived: null },
 };
 
-export function stagesFor(service: Service): StageDef[] {
-  const list = LISTS[service] ?? LISTS.full;
+export function stagesFor(service: Service, cargo?: CargoArg): StageDef[] {
+  let list = LISTS[service] ?? LISTS.full;
+  if (cargo) {
+    // Full containers we deliver come back empty to the shipping line; shared loads and port releases don't.
+    if (cargo.container !== "shared" && weDeliver(service)) list = [...list, "empty_returned"];
+  }
   return list.map((key, i) => {
-    const base = pickSet({ ...S[key], ...(TITLE_OVERRIDES[service]?.[key] ?? {}) }, contentOverrides().stages?.[service]?.[key] as Partial<Base> | undefined);
+    const base = pickSet(
+      { ...S[key], ...(TITLE_OVERRIDES[service]?.[key] ?? {}), ...(cargo ? (CARGO_TITLES[key] ?? {}) : {}) },
+      contentOverrides().stages?.[cargo ? (`cargo_${service}` as Service) : service]?.[key] as Partial<Base> | undefined,
+    );
     const po = PAY_OVERRIDES[service]?.[key];
     const pay = po === null ? undefined : po ?? base.pay;
     return { ...base, pay, no: i + 1 };
   });
 }
 
-export const stageByKey = (service: Service, key: StageKey) => stagesFor(service).find((s) => s.key === key) ?? null;
+export const stageByKey = (service: Service, key: StageKey, cargo?: CargoArg) => stagesFor(service, cargo).find((s) => s.key === key) ?? null;
 export const stageNo = (service: Service, key: StageKey) => stageByKey(service, key)?.no ?? 0;
 
-export function stageTitle(service: Service, no: number) {
-  return stagesFor(service).find((s) => s.no === no)?.title ?? `Stage ${no}`;
+export function stageTitle(service: Service, no: number, cargo?: CargoArg) {
+  return stagesFor(service, cargo).find((s) => s.no === no)?.title ?? `Stage ${no}`;
 }
 
 /** Stage-3-style check: has this file reached (completed) the given stage? */
@@ -216,7 +239,8 @@ export const cargoDocChecklist = (): DocDef[] => {
   const o = contentOverrides().docs;
   return o ? CARGO_DOCS.map((d) => pickSet(d, o[`cargo:${d.kind}`] as Partial<DocDef> | undefined)) : CARGO_DOCS;
 };
-export const docChecklist = (service: Service): DocDef[] => {
+export const docChecklist = (service: Service, cargo?: CargoArg): DocDef[] => {
+  if (cargo) return cargoDocChecklist();
   const o = contentOverrides().docs;
   const clear = isClearing(service);
   const list = clear ? CLEAR_DOCS : SHIP_DOCS;
@@ -238,8 +262,8 @@ export type Gate = { pay: PayStage[]; docs: string[]; review: boolean };
 export type GateConfig = Partial<Record<Service, Partial<Record<StageKey, Gate>>>>;
 
 /** Starting gates: a stage can't complete until these are in, unless an authorised user overrides with a reason. */
-export function defaultGates(service: Service): Partial<Record<StageKey, Gate>> {
-  const docs = docChecklist(service).filter((d) => d.required).map((d) => d.kind);
+export function defaultGates(service: Service, cargo?: CargoArg): Partial<Record<StageKey, Gate>> {
+  const docs = docChecklist(service, cargo).filter((d) => d.required).map((d) => d.kind);
   const g: Partial<Record<StageKey, Gate>> = {
     docs_checked: { pay: [], docs, review: true },
   };
@@ -257,8 +281,11 @@ export function defaultGates(service: Service): Partial<Record<StageKey, Gate>> 
   return g;
 }
 
-export function gatesFor(service: Service, cfg: GateConfig | null | undefined) {
-  return { ...defaultGates(service), ...(cfg?.[service] ?? {}) };
+export function gatesFor(service: Service, cfg: GateConfig | null | undefined, cargo?: CargoArg) {
+  const g = { ...defaultGates(service, cargo), ...(cfg?.[service] ?? {}) };
+  // Cargo files check the cargo documents, whatever the car gate says.
+  if (cargo && g.docs_checked) g.docs_checked = { ...g.docs_checked, docs: cargoDocChecklist().filter((d) => d.required).map((d) => d.kind) };
+  return g;
 }
 
 export const ALL_SERVICES: Service[] = ["full", "ship_only", "ship_support", "clear_only", "clear_deliver"];

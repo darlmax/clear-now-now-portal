@@ -1,3 +1,4 @@
+import { fileTitle } from "@/lib/file-title";
 import Link from "next/link";
 import { requirePerm } from "@/lib/auth";
 import { db } from "@/lib/db";
@@ -31,7 +32,7 @@ export default async function AdminHome({ searchParams }: { searchParams: Promis
   const dueIds = new Set(due.map((p) => p.shipment_id));
   const open = (s: Shipment) => s.status !== "completed" && s.status !== "cancelled";
   const inPort = (s: Shipment) => {
-    const a = stageByKey(s.service, "arrived");
+    const a = stageByKey(s.service, "arrived", s.cargo);
     return !!a && open(s) && s.current_stage >= a.no;
   };
   const test: Record<string, (s: Shipment) => boolean> = {
@@ -81,7 +82,7 @@ export default async function AdminHome({ searchParams }: { searchParams: Promis
                   <div>
                     <p className="font-extrabold text-sea">{s.ref}</p>
                     <p className="text-sm">
-                      {s.vehicle.year} {s.vehicle.make} {s.vehicle.model}
+                      {fileTitle(s)}
                     </p>
                     <p className="text-xs text-ink-2">{name(s.user_id)} · {SERVICE_LABEL[s.service]}</p>
                   </div>
@@ -89,9 +90,9 @@ export default async function AdminHome({ searchParams }: { searchParams: Promis
                 </div>
                 <p className="mt-2 text-sm">
                   <b>
-                    {s.current_stage}/{stagesFor(s.service).length}
+                    {s.current_stage}/{stagesFor(s.service, s.cargo).length}
                   </b>{" "}
-                  {stageTitle(s.service, s.current_stage)}
+                  {stageTitle(s.service, s.current_stage, s.cargo)}
                 </p>
                 <div className="mt-2 flex flex-wrap gap-3 text-xs">
                   {owed > 0 && <span className="font-bold">Owed {ngn(owed)}</span>}
@@ -130,7 +131,7 @@ export default async function AdminHome({ searchParams }: { searchParams: Promis
                         {s.ref}
                       </Link>
                       <p className="text-xs text-ink-2">
-                        {s.vehicle.year} {s.vehicle.make} {s.vehicle.model} · {SERVICE_LABEL[s.service]}
+                        {fileTitle(s)} · {SERVICE_LABEL[s.service]}
                       </p>
                     </td>
                     <td className="px-4 py-3">
@@ -139,9 +140,9 @@ export default async function AdminHome({ searchParams }: { searchParams: Promis
                     </td>
                     <td className="px-4 py-3">
                       <span className="font-bold">
-                        {s.current_stage}/{stagesFor(s.service).length}
+                        {s.current_stage}/{stagesFor(s.service, s.cargo).length}
                       </span>{" "}
-                      {stageTitle(s.service, s.current_stage)}
+                      {stageTitle(s.service, s.current_stage, s.cargo)}
                       <Flags s={s} />
                     </td>
                     <td className={`px-4 py-3 font-bold ${clockLevel(clock) === "late" ? "text-danger" : clockLevel(clock) === "soon" ? "text-[#8a5a00]" : ""}`}>{clock ? `Day ${clock.day}` : "–"}</td>

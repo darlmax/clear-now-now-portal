@@ -1,3 +1,4 @@
+import { fileTitle } from "@/lib/file-title";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { requireUser } from "@/lib/auth";
@@ -40,7 +41,7 @@ export default async function Dashboard() {
       <div className="mt-6 flex flex-col gap-3">
         {ships.length === 0 && <p className="card p-6 text-ink-2">Nothing yet. Get an instant quote and book it to open your first file.</p>}
         {ships.map((s) => {
-          const total = stagesFor(s.service).length;
+          const total = stagesFor(s.service, s.cargo).length;
           const due = payments.filter((p) => p.shipment_id === s.id);
           return (
             <Link key={s.id} href={`/shipments/${s.id}`} className="card block p-5 transition hover:border-sea">
@@ -48,13 +49,13 @@ export default async function Dashboard() {
                 <div>
                   <p className="text-xs font-bold text-ink-2">{s.ref}</p>
                   <p className="text-lg font-extrabold">
-                    {s.vehicle.year} {s.vehicle.make} {s.vehicle.model}
+                    {fileTitle(s)}
                   </p>
                 </div>
                 {due.length > 0 && <span className="rounded-full bg-amber px-3 py-1 text-xs font-extrabold">{due[0].status === "awaiting_client" ? "Charge to approve" : "Payment due"} · {ngn(due[0].amount_ngn)}</span>}
                 {s.status === "issue" && <span className="rounded-full bg-amber/20 px-3 py-1 text-xs font-extrabold">Issue raised</span>}
               </div>
-              <p className="mt-2 font-bold text-green">{stageTitle(s.service, s.current_stage)}</p>
+              <p className="mt-2 font-bold text-green">{stageTitle(s.service, s.current_stage, s.cargo)}</p>
               <p className="text-sm text-ink-2">
                 Stage {s.current_stage} of {total} · updated {date(s.updated_at)}
               </p>

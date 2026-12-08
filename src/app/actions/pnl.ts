@@ -3,6 +3,9 @@ import { revalidatePath } from "next/cache";
 import { audit, diff } from "@/lib/audit";
 import { permOrError } from "@/lib/auth";
 import { db, nowIso, uid } from "@/lib/db";
+import { requestApproval } from "@/lib/approvals";
+import { isClosed } from "@/lib/money";
+import { requestProtected } from "@/lib/protected";
 import { getConfig, setConfig, type ProfitShare } from "@/lib/settings";
 import { saveUpload } from "@/lib/storage";
 
@@ -27,6 +30,14 @@ export async function addEntryAction(_: R, fd: FormData): Promise<R> {
   if (description.length < 3) return { error: "Say what it was for." };
   const amount = Math.round(Number(str(fd, "amount", 20).replace(/[₦,\s]/g, "")) * 100) / 100;
   if (!(amount > 0) || amount > 1e12) return { error: "Enter an amount in naira above zero." };
+  if (await isClosed(spent_on)) return { error: `${spent_on.slice(0, 7)} is closed. Record it in the current month with a note, or ask both founders to reopen the month.` };
+  const shipRef = str(fd, "shipment_ref", 32).toUpperCase();
+  let shipment_id: string | null = null;
+  if (shipRef) {
+    const sh = await db.get("shipments", { ref: shipRef });
+    if (!sh) return { error: `No client file ${shipRef}.` };
+    shipment_id = sh.id;
+  }
   const f = fd.get("file");
   let receipt_path: string | null = null;
   if (f instanceof File && f.size > 0) {
@@ -51,11 +62,30 @@ export async function addEntryAction(_: R, fd: FormData): Promise<R> {
     voided_at: null,
     created_by: a.user.id,
     created_at: nowIso(),
+    shipment_id,
+    approval: (kind === "income" ? "approved" : "pending") as "approved" | "pending",
+    approved_by: null,
   };
   await db.insert("expenses", row);
-  await audit(a.user, kind === "income" ? "income.recorded" : "expense.recorded", "expense", row.id, { after: { spent_on, category, description, amount_ngn: amount } });
+  await audit(a.user, kind === "income" ? "income.recorded" : "expense.recorded", "expense", row.id, { after: { spent_on, category, description, amount_ngn: amount, shipment_id } });
+  if (kind === "income") {
+    refresh();
+    return { ok: "Income recorded." };
+  }
+  // Spending rules: either founder up to the limit, both above it, for founder pay, or if it looks split.
+  const ap = await requestApproval(a.user, {
+    kind: "expense",
+    summary: `${category}: ${description}`,
+    payload: { expense_id: row.id, spent_on },
+    amount,
+    reason: description,
+    evidence: receipt_path,
+    category,
+  });
   refresh();
-  return { ok: kind === "income" ? "Income recorded." : "Cost recorded." };
+  if (ap.status === "approved") return { ok: "Cost recorded and approved (within the either-founder limit)." };
+  const flags = ((ap.payload as { _gov?: { flags?: string[]; need?: string } })._gov?.flags ?? []).join(" ");
+  return { ok: `Cost recorded. It counts once approved in Staff > Approvals.${flags ? ` ${flags}` : ""}${receipt_path ? "" : " No receipt attached: add one if you can."}` };
 }
 
 /** Cancels a wrong entry. Nothing is deleted: the entry stays, struck through, with the reason. */
@@ -67,6 +97,7 @@ export async function voidEntryAction(_: R, fd: FormData): Promise<R> {
   if (reason.length < 5) return { error: "Give a short reason." };
   const e = await db.get("expenses", { id });
   if (!e || e.status === "void") return { error: "That entry can't be cancelled." };
+  if (await isClosed(e.spent_on)) return { error: "That month is closed. Record a correcting entry in the current month instead." };
   await db.update(
     "expenses",
     { id },
@@ -91,7 +122,7 @@ export async function voidEntryAction(_: R, fd: FormData): Promise<R> {
 }
 
 /** Saves the profit share: tax set aside, the part kept in the business, the partners and their shares, and cost categories. */
-export async function saveProfitShareAction(value: ProfitShare): Promise<R> {
+export async function saveProfitShareAction(value: ProfitShare & { effective_from?: string; reason?: string }): Promise<R> {
   const a = await permOrError("profitshare.manage");
   if ("error" in a) return a;
   const pct = (n: unknown) => Math.round(Number(n) * 100) / 100;
@@ -123,15 +154,21 @@ export async function saveProfitShareAction(value: ProfitShare): Promise<R> {
       error: `Partners' shares must add up to 100%. They add up to ${total}% now.`,
     };
   const before = await getConfig("profit_share");
-  const ch = diff(before as unknown as Record<string, unknown>, next as unknown as Record<string, unknown>);
-  if (!ch.changed) return { ok: "No change." };
-  await setConfig("profit_share", next, a.user.id);
-  await audit(a.user, "profit_share.changed", "app_config", "profit_share", {
-    before: ch.before,
-    after: ch.after,
-  });
+  const ch = diff(
+    { tax_pct: before.tax_pct, retain_pct: before.retain_pct, partners: before.partners } as Record<string, unknown>,
+    { tax_pct: next.tax_pct, retain_pct: next.retain_pct, partners: next.partners } as Record<string, unknown>,
+  );
+  const eff = /^\d{4}-\d{2}$/.test(String(value.effective_from ?? "")) ? String(value.effective_from) : new Date().toISOString().slice(0, 7);
+  if (!ch.changed && eff <= new Date().toISOString().slice(0, 7)) return { ok: "No change." };
+  if (await isClosed(`${eff}-01`)) return { error: `${eff} is closed. A new split can only start from an open month, so closed months keep their figures.` };
+  const r = await requestProtected(
+    a.user,
+    { action: "profit_share", value: next, effective_from: eff },
+    `Profit share from ${eff}: tax ${next.tax_pct}%, kept ${next.retain_pct}%, ${next.partners.map((p) => `${p.name} ${p.pct}%`).join(", ")}`,
+    String(value.reason ?? ""),
+  );
   refresh();
-  return { ok: "Saved. The split below uses the new figures." };
+  return r;
 }
 
 /** Saves the expense categories staff pick from. Lines starting with "#" are group headings. */

@@ -198,7 +198,7 @@ export default async function Overview({ searchParams }: { searchParams: Promise
   const open = ships.filter((s) => s.status === "active" || s.status === "issue");
   const byId = new Map(ships.map((s) => [s.id, s]));
   const inPort = (s: Shipment) => {
-    const arr = stageByKey(s.service, "arrived");
+    const arr = stageByKey(s.service, "arrived", s.cargo);
     return !!arr && s.current_stage >= arr.no;
   };
   const portFiles = open.filter(inPort);
@@ -533,7 +533,7 @@ export default async function Overview({ searchParams }: { searchParams: Promise
                         "A file"
                       )}{" "}
                       {e.kind === "completed" ? "reached" : e.kind === "issue" ? "issue at" : e.kind === "delay" ? "delay at" : "update at"}{" "}
-                      {s ? stageTitle(s.service, e.stage) : `stage ${e.stage}`}
+                      {s ? stageTitle(s.service, e.stage, s.cargo) : `stage ${e.stage}`}
                     </p>
                     <p className="text-xs text-ink-2">
                       {e.actor_name} · {dateTime(e.created_at)}
