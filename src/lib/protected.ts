@@ -1,7 +1,9 @@
 import "server-only";
+// auth pulls in next/navigation; load it only when needed so this module can run in scripts.
+const endAllSessions = async (id: string) => (await import("./auth")).endAllSessions(id);
+const createResetLink = async (email: string) => (await import("./auth")).createResetLink(email);
 import { randomBytes } from "node:crypto";
 import { audit } from "./audit";
-import { createResetLink, endAllSessions } from "./auth";
 import { db, nowIso, uid } from "./db";
 import { founders, getGovernance, isFounder, newGovState, type Governance } from "./governance";
 import { sendEmail } from "./notify";
