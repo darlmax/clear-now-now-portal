@@ -169,6 +169,18 @@ async function main() {
   check("analytics: counts files and quotes", an.kpi.bookings >= 1 && an.kpi.quotes >= an.kpi.bookings && an.trend.length === 12, JSON.stringify({ b: an.kpi.bookings, q: an.kpi.quotes }));
   check("analytics: revenue is our fee only, never pass-through", an.kpi.feeBooked > 0 && an.kpi.feeBooked < an.rows.reduce((t, r) => t + r.quote_total_ngn, 0));
 
+  const pnl = await import("../src/lib/pnl");
+  const wide = { from: "2000-01-01", to: "2100-12-31", label: "all" };
+  const [st] = (await pnl.profitAndLoss([wide])).statements;
+  check("p&l: revenue is our fee plus other income, never pass-through", st.fees > 0 && st.revenue === st.fees + st.otherIncome && st.fees <= an.kpi.feeBooked, JSON.stringify(st));
+  check("p&l: net profit = gross profit - running costs", st.netProfit === st.grossProfit - st.costs && st.costs > 0);
+  const sh = pnl.shareOut(1_000_000, { tax_pct: 10, retain_pct: 40, partners: [{ name: "A", pct: 60, note: "" }, { name: "B", pct: 40, note: "" }], categories: [] });
+  check("p&l: profit share adds up to the naira", sh.tax === 100_000 && sh.retained + sh.distributable === 900_000 && sh.partners[0].amount === 324_000 && sh.partners[1].amount === 216_000 && sh.tax + sh.retained + sh.partners.reduce((t, p) => t + p.amount, 0) === 1_000_000, JSON.stringify(sh));
+  check("p&l: nothing is shared from a loss", pnl.shareOut(-50_000, { tax_pct: 0, retain_pct: 40, partners: [{ name: "A", pct: 100, note: "" }], categories: [] }).partners[0].amount === 0);
+  const pp = pnl.periods("last_month", undefined, undefined, new Date(2026, 0, 15));
+  check("p&l: last month in January is December of the year before", pp.cur.from === "2025-12-01" && pp.cur.to === "2025-12-31" && pp.prev.from === "2025-11-01");
+  check("roles: finance sees P&L and records costs, only the owner sets the profit share", can("finance", "pnl.view") && can("finance", "expenses.record") && !can("finance", "profitshare.manage") && can("owner", "profitshare.manage") && !can("support", "pnl.view"));
+
   fs.rmSync(dir, { recursive: true, force: true });
   console.log(failed ? `\n${failed} check(s) failed` : "\nAll acceptance checks passed");
   process.exitCode = failed ? 1 : 0;

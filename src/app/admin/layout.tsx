@@ -1,4 +1,4 @@
-import { AdminShell, type IconName, type NavGroup } from "@/components/AdminShell";
+import { AdminShell, type IconName, type NavGroup, type NavItem } from "@/components/AdminShell";
 import { requireStaff } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { can, ROLE_LABEL, type Perm } from "@/lib/roles";
@@ -19,7 +19,7 @@ const GROUPS: [string, Item[]][] = [
     "Money",
     [
       ["/admin/analytics", "Analytics", "analytics.view", "analytics"],
-      ["/admin/finance", "Finance", "finance.view", "finance"],
+      ["/admin/finance", "Finance", null, "finance"],
       ["/admin/rates", "Rates & FX", "rates.view", "rates"],
     ],
   ],
@@ -45,11 +45,24 @@ const GROUPS: [string, Item[]][] = [
 export default async function AdminLayout({ children }: { children: React.ReactNode }) {
   const me = await requireStaff();
   const pending = (await db.list("approvals", { where: { status: "pending" } })).filter((a) => a.requested_by !== me.id).length;
+  const c = (p: Perm) => can(me.role, p);
+  // Finance opens into its own pages; each shows only if the role may see it.
+  const financeSubs = [
+    c("finance.view") && { href: "/admin/finance", label: "Overview", exact: true },
+    c("pnl.view") && { href: "/admin/finance/pnl", label: "Profit & Loss" },
+    c("pnl.view") && { href: "/admin/finance/profit-sharing", label: "Profit Sharing" },
+    (c("pnl.view") || c("expenses.record")) && { href: "/admin/finance/expenses", label: "Expenses" },
+    c("pnl.view") && { href: "/admin/finance/reports", label: "Reports" },
+  ].filter(Boolean) as NonNullable<NavItem["children"]>;
   const groups: NavGroup[] = GROUPS.map(([title, items]) => ({
     title,
     items: items
-      .filter(([, , p]) => !p || can(me.role, p))
-      .map(([href, label, , icon]) => ({ href, label, icon, badge: href === "/admin/approvals" ? pending : undefined })),
+      .filter(([href, , p]) => (href === "/admin/finance" ? financeSubs.length > 0 : !p || can(me.role, p)))
+      .map(([href, label, , icon]) =>
+        href === "/admin/finance"
+          ? { href: financeSubs[0].href, label, icon, children: financeSubs.length > 1 ? financeSubs : undefined }
+          : { href, label, icon, badge: href === "/admin/approvals" ? pending : undefined },
+      ),
   })).filter((g) => g.items.length);
   return (
     <AdminShell

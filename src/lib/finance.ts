@@ -39,7 +39,7 @@ export type Ledger = {
   realizedMargin: number | null;
 };
 
-const feeShare = (p: Payment, fee: number, up: number, service: string) => {
+export const feeShare = (p: Payment, fee: number, up: number, service: string) => {
   if (p.kind !== "stage") return 0;
   if (service === "ship_only" || service === "ship_support") return p.pay_stage === 1 ? fee : 0;
   if (p.pay_stage === 1) return up;

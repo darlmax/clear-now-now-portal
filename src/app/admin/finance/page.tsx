@@ -32,17 +32,20 @@ export default async function FinancePage({ searchParams }: { searchParams: Prom
         <div>
           <h1 className="text-3xl font-extrabold tracking-tight">Finance</h1>
           <p className="mt-1 max-w-3xl text-ink-2">
-            Client money, supplier costs and our fee are kept apart. Duty, freight and port charges pass through to third parties and never count as our income. Savings owed back to clients are not profit.
+            Client money, supplier costs and our fee are kept apart. Duty, freight and port charges pass through to third parties and never count as our income. Savings owed back
+            to clients are not profit.
           </p>
         </div>
-        {can(me.role, "finance.export") && (<div className="flex gap-2">
-          <a href={`/admin/finance/export?kind=transactions${qs ? `&${qs}` : ""}`} className="btn-ghost !py-2 text-sm">
-            Transactions CSV
-          </a>
-          <a href={`/admin/finance/export?kind=reconciliation${qs ? `&${qs}` : ""}`} className="btn-ghost !py-2 text-sm">
-            Reconciliation CSV
-          </a>
-        </div>)}
+        {can(me.role, "finance.export") && (
+          <div className="flex gap-2">
+            <a href={`/admin/finance/export?kind=transactions${qs ? `&${qs}` : ""}`} className="btn-ghost !py-2 text-sm">
+              Transactions CSV
+            </a>
+            <a href={`/admin/finance/export?kind=reconciliation${qs ? `&${qs}` : ""}`} className="btn-ghost !py-2 text-sm">
+              Reconciliation CSV
+            </a>
+          </div>
+        )}
       </div>
 
       <form className="card mt-5 grid gap-2 p-4 sm:grid-cols-3 lg:grid-cols-[auto_auto_1fr_1fr_1fr_auto]">
@@ -153,7 +156,9 @@ export default async function FinancePage({ searchParams }: { searchParams: Prom
           </tbody>
         </table>
       </div>
-      <p className="mt-3 text-xs text-ink-2">Client balance above zero means money is owed back to the client (savings or overpayment). Realised margin shows only when every third-party line has an approved real cost.</p>
+      <p className="mt-3 text-xs text-ink-2">
+        Client balance above zero means money is owed back to the client (savings or overpayment). Realised margin shows only when every third-party line has an approved real cost.
+      </p>
     </div>
   );
 }

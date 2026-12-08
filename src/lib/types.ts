@@ -410,6 +410,24 @@ export type Refund = {
   created_at: string;
 };
 
+/** A running cost of the business (rent, salaries, data...) or other income, for the profit and loss report. Voided, never deleted. */
+export type Expense = {
+  id: string;
+  kind: "expense" | "income";
+  spent_on: string;
+  category: string;
+  description: string;
+  amount_ngn: number;
+  reference: string;
+  receipt_path: string | null;
+  status: "active" | "void";
+  void_reason: string | null;
+  voided_by: string | null;
+  voided_at: string | null;
+  created_by: string | null;
+  created_at: string;
+};
+
 /** Every payment-provider event we receive, so duplicates are recognised and reconciliation has a trail. */
 export type PaymentEvent = {
   id: string;
@@ -487,5 +505,6 @@ export type Tables = {
   payment_events: PaymentEvent;
   app_config: AppConfig;
   cargo_enquiries: CargoEnquiry;
+  expenses: Expense;
 };
 export type TableName = keyof Tables;

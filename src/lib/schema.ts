@@ -362,6 +362,25 @@ export const TABLE_DEFS: Record<string, Def> = {
       ["updated_at", `${TS} NOT NULL`],
     ],
   },
+  expenses: {
+    cols: [
+      ["id", ID],
+      ["kind", STR(10, "expense")],
+      ["spent_on", "VARCHAR(10) NOT NULL"],
+      ["category", STR(60)],
+      ["description", STR(255)],
+      ["amount_ngn", `${MONEY} NOT NULL`],
+      ["reference", STR(120)],
+      ["receipt_path", "VARCHAR(255) NULL"],
+      ["status", STR(10, "active")],
+      ["void_reason", "VARCHAR(500) NULL"],
+      ["voided_by", REF],
+      ["voided_at", TSN],
+      ["created_by", REF],
+      ["created_at", `${TS} NOT NULL`],
+    ],
+    keys: ["KEY `expenses_date` (`spent_on`)"],
+  },
   cargo_enquiries: {
     cols: [
       ["id", ID],
@@ -451,4 +470,5 @@ export const DEFAULTS: Record<string, Record<string, unknown>> = {
   freight_lanes: { ...SUPPLIER_DEFAULTS, valid_until: null },
   towing_zones: { ...SUPPLIER_DEFAULTS, valid_until: null },
   delivery_zones: { ...SUPPLIER_DEFAULTS, currency: "NGN", valid_until: null },
+  expenses: { kind: "expense", reference: "", receipt_path: null, status: "active", void_reason: null, voided_by: null, voided_at: null },
 };
