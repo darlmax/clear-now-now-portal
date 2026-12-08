@@ -92,8 +92,7 @@ export async function resetMfaAction(_: R, fd: FormData): Promise<R> {
 
 /** Starts setup: a new secret (stored encrypted) and the QR code to scan. */
 export async function startMfaSetup(): Promise<{ qr?: string; secret?: string; error?: string }> {
-  const u = await requireUser("/mfa/setup");
-  if (!isStaff(u.role)) return { error: "Only staff accounts use authenticator codes." };
+  const u = await requireUser("/mfa/setup", { skipMfa: true });
   const cred = await db.get("credentials", { id: u.id });
   if (cred?.mfa_enabled) return { error: "Already set up." };
   let secret = cred?.mfa_secret ? decryptText(cred.mfa_secret) : "";
@@ -106,7 +105,7 @@ export async function startMfaSetup(): Promise<{ qr?: string; secret?: string; e
 }
 
 export async function confirmMfaSetup(_: R, fd: FormData): Promise<R> {
-  const u = await requireUser("/mfa/setup");
+  const u = await requireUser("/mfa/setup", { skipMfa: true });
   const cred = await db.get("credentials", { id: u.id });
   if (!cred?.mfa_secret) return { error: "Start again: reload this page." };
   if (!checkTotp(decryptText(cred.mfa_secret), str(fd, "code", 10))) return { error: "That code doesn't match. Check the time on your phone and use the newest code." };
@@ -114,6 +113,18 @@ export async function confirmMfaSetup(_: R, fd: FormData): Promise<R> {
   await markSessionMfa();
   await audit(u, "user.mfa_enabled", "user", u.id);
   redirect(safeNext(str(fd, "next")));
+}
+
+/** A client turns their own sign-in codes off (needs a current code). Staff can't: an owner resets theirs. */
+export async function disableMyMfaAction(_: R, fd: FormData): Promise<R> {
+  const u = await requireUser("/account");
+  if (isStaff(u.role)) return { error: "Staff sign-in codes are reset by a founder." };
+  const cred = await db.get("credentials", { id: u.id });
+  if (!cred?.mfa_enabled || !cred.mfa_secret) return { ok: "Sign-in codes are already off." };
+  if (!checkTotp(decryptText(cred.mfa_secret), str(fd, "code", 10))) return { error: "That code doesn't match." };
+  await db.update("credentials", { id: u.id }, { mfa_enabled: false, mfa_secret: null });
+  await audit(u, "user.mfa_disabled", "user", u.id);
+  return { ok: "Sign-in codes are off. You'll sign in with your password only." };
 }
 
 export async function mfaCodeAction(_: R, fd: FormData): Promise<R> {

@@ -40,9 +40,11 @@ export const getUser = cache(async (): Promise<Me | null> => {
   return { ...p, mfa_ok: s.mfa_ok, mfa_enabled: cred.mfa_enabled };
 });
 
-export async function requireUser(next = "/dashboard") {
+export async function requireUser(next = "/dashboard", opts: { skipMfa?: boolean } = {}) {
   const u = await getUser();
   if (!u) redirect(`/login?next=${encodeURIComponent(next)}`);
+  // Clients who chose to turn on sign-in codes enter one after their password.
+  if (!opts.skipMfa && !isStaff(u.role) && u.mfa_enabled && !u.mfa_ok) redirect(`/mfa?next=${encodeURIComponent(next)}`);
   return u;
 }
 
@@ -99,7 +101,7 @@ function tooMany(key: string) {
 }
 const fail = (key: string) => (tries.get(key) ?? tries.set(key, []).get(key)!).push(Date.now());
 
-export async function signIn(email: string, password: string): Promise<{ error?: string; mfa?: boolean }> {
+export async function signIn(email: string, password: string): Promise<{ error?: string; mfa?: boolean; staff?: boolean }> {
   email = email.trim().toLowerCase();
   if (tooMany(email)) return { error: "Too many tries. Wait 15 minutes, or reset your password." };
   const cred = await db.get("credentials", { email });
@@ -111,9 +113,9 @@ export async function signIn(email: string, password: string): Promise<{ error?:
   if (cred.disabled || !p?.active) return { error: "This account has been switched off. Contact Clear Now Now." };
   tries.delete(email);
   const staff = isStaff(p.role);
-  await startSession(cred.id, staff, !staff || !cred.mfa_enabled ? !staff : false);
+  await startSession(cred.id, staff, staff ? false : !cred.mfa_enabled);
   if (staff) await audit(p, "auth.sign_in", "user", p.id, { after: { mfa_required: cred.mfa_enabled } });
-  return { mfa: staff && staffMfaNeeded(cred.mfa_enabled, p.role) };
+  return { staff, mfa: staff ? staffMfaNeeded(cred.mfa_enabled, p.role) : !!cred.mfa_enabled };
 }
 
 /** Second step for staff: the 6-digit code from their authenticator app. */

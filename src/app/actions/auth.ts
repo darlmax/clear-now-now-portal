@@ -19,7 +19,7 @@ export async function loginAction(_: FormState, fd: FormData): Promise<FormState
   if (r.error) return { error: r.error };
   const next = safeNext(fd.get("next"));
   // Staff go through their authenticator code (or set it up) before anything else.
-  if (r.mfa) redirect(`/mfa?next=${encodeURIComponent(next === "/dashboard" ? "/admin" : next)}`);
+  if (r.mfa) redirect(`/mfa?next=${encodeURIComponent(r.staff && next === "/dashboard" ? "/admin" : next)}`);
   redirect(next);
 }
 
