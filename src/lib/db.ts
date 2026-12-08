@@ -198,10 +198,13 @@ async function bootstrap() {
   const fill = async <T extends TableName>(t: T, rows: Row<T>[]) => {
     if ((await raw.list(t, { limit: 1 })).length === 0) for (const r of rows) await raw.insert(t, r);
   };
-  const demo = SEED_DEMO_DATA && !IS_PRODUCTION && (await raw.list("shipments", { limit: 1 })).length === 0 && !(await raw.get("profiles", { id: "user-ada" }));
+  const demoRemoved = Boolean(await raw.get("app_config", { key: "demo_removed" }));
+  const demo = SEED_DEMO_DATA && !IS_PRODUCTION && !demoRemoved && (await raw.list("shipments", { limit: 1 })).length === 0 && !(await raw.get("profiles", { id: "user-ada" }));
   if (demo) {
     const d = seedData();
-    for (const t of TABLES) if (!["rate_settings", "freight_lanes", "towing_zones", "delivery_zones", "reference_values", "app_config"].includes(t)) for (const r of d[t] ?? []) await raw.insert(t, r as never);
+    for (const t of TABLES)
+      if (!["rate_settings", "freight_lanes", "towing_zones", "delivery_zones", "reference_values", "app_config"].includes(t))
+        for (const r of d[t] ?? []) await raw.insert(t, r as never);
   }
   const existing = new Set((await raw.list("rate_settings")).map((s) => s.key));
   for (const s of seedSettings()) if (!existing.has(s.key)) await raw.insert("rate_settings", s);
@@ -210,6 +213,10 @@ async function bootstrap() {
   await fill("delivery_zones", seedDelivery());
   await fill("reference_values", seedRefs());
   await migrateData(raw, { seededNow: Boolean(demo) });
+  // SEED_DEMO_DATA on an existing staging database: top up the sample history once if it is missing.
+  if (SEED_DEMO_DATA && !IS_PRODUCTION && !demo && !demoRemoved && !(await raw.get("shipments", { id: "demo-01" }))) {
+    await insertDemoRows().catch(() => undefined);
+  }
 
   // First staff account from ADMIN_EMAIL / ADMIN_PASSWORD.
   if (ADMIN_EMAIL && ADMIN_PASSWORD) {
@@ -217,7 +224,18 @@ async function bootstrap() {
     if (!cred) {
       const id = uid();
       await raw.insert("credentials", { id, email: ADMIN_EMAIL, hash: hashPassword(ADMIN_PASSWORD), mfa_secret: null, mfa_enabled: false, disabled: false, created_at: nowIso() });
-      await raw.insert("profiles", { id, email: ADMIN_EMAIL, full_name: "Clear Now Now owner", phone: "", role: "owner", account_type: "individual", whatsapp_opt_in: false, active: true, email_verified_at: nowIso(), created_at: nowIso() });
+      await raw.insert("profiles", {
+        id,
+        email: ADMIN_EMAIL,
+        full_name: "Clear Now Now owner",
+        phone: "",
+        role: "owner",
+        account_type: "individual",
+        whatsapp_opt_in: false,
+        active: true,
+        email_verified_at: nowIso(),
+        created_at: nowIso(),
+      });
     } else {
       // ADMIN_EMAIL is the founder's break-glass owner account: it is always an active owner.
       const p = await raw.get("profiles", { id: cred.id });
@@ -225,6 +243,62 @@ async function bootstrap() {
       if (cred.disabled) await raw.update("credentials", { id: cred.id }, { disabled: false });
     }
   }
+}
+
+const SEEDED_ELSEWHERE = ["rate_settings", "freight_lanes", "towing_zones", "delivery_zones", "reference_values", "app_config"];
+
+/**
+ * Adds the sample clients, files, payments and expenses to a database that already has data, skipping
+ * anything already there. Never on the live site. Returns how many rows were added.
+ */
+export async function loadDemoData(): Promise<number> {
+  if (IS_PRODUCTION) throw new Error("Demo data is never loaded on the live site.");
+  await ensureReady();
+  if (await raw.get("app_config", { key: "demo_removed" })) await raw.remove("app_config", { key: "demo_removed" });
+  return insertDemoRows();
+}
+
+async function insertDemoRows(): Promise<number> {
+  const d = seedData();
+  let n = 0;
+  for (const t of TABLES) {
+    if (SEEDED_ELSEWHERE.includes(t)) continue;
+    for (const r of (d[t] ?? []) as Record<string, unknown>[]) {
+      const key = PK[t] ?? "id";
+      if (await raw.get(t, { [key]: r[key] } as never)) continue;
+      if ((t === "credentials" || t === "profiles") && r.email && (await raw.get(t, { email: r.email } as never))) continue;
+      await raw.insert(t, r as never);
+      n++;
+    }
+  }
+  return n;
+}
+
+/** Takes out exactly the rows the sample data added (by their fixed ids). Never on the live site. */
+export async function removeDemoData(): Promise<number> {
+  if (IS_PRODUCTION) throw new Error("Not on the live site.");
+  await ensureReady();
+  const d = seedData();
+  let n = 0;
+  for (const t of [...TABLES].reverse()) {
+    if (SEEDED_ELSEWHERE.includes(t)) continue;
+    const key = PK[t] ?? "id";
+    const ids = ((d[t] ?? []) as Record<string, unknown>[]).map((r) => r[key]).filter((v): v is string => typeof v === "string");
+    if (!ids.length) continue;
+    if (DB_MODE === "mysql") {
+      const [res] = await pool().query(`DELETE FROM ${q(t)} WHERE ${q(key)} IN (?)`, [ids]);
+      n += (res as { affectedRows?: number }).affectedRows ?? 0;
+    } else {
+      const st = readStore() as unknown as Record<string, Record<string, unknown>[]>;
+      const before = st[t].length;
+      st[t] = st[t].filter((r) => !ids.includes(r[key] as string));
+      n += before - st[t].length;
+      writeStore(st as unknown as Store);
+    }
+  }
+  if (!(await raw.get("app_config", { key: "demo_removed" })))
+    await raw.insert("app_config", { key: "demo_removed", value: true, updated_by: null, updated_at: nowIso() } as never);
+  return n;
 }
 
 export function ensureReady() {
