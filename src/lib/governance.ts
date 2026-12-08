@@ -33,7 +33,10 @@ export async function getGovernance(): Promise<Governance> {
 export const isFounder = (p: Pick<Profile, "role"> | null | undefined) => !!p && normRole(p.role) === "owner";
 
 export async function founders(): Promise<Profile[]> {
-  return (await db.list("profiles")).filter((p) => p.active && isFounder(p));
+  const all = (await db.list("profiles")).filter((p) => p.active && isFounder(p));
+  // On the test site, the demo Owner stops counting as a founder once two real founder accounts exist.
+  const real = all.filter((p) => !p.email.endsWith("@clearnownow.test"));
+  return real.length >= 2 ? real : all;
 }
 
 /** What a request needs: one founder, or every founder. */
