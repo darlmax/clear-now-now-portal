@@ -11,6 +11,7 @@ CREATE TABLE IF NOT EXISTS `profiles` (
   `whatsapp_opt_in` TINYINT(1) NOT NULL DEFAULT 0,
   `active` TINYINT(1) NOT NULL DEFAULT 1,
   `email_verified_at` VARCHAR(32) NULL,
+  `source` VARCHAR(60) NOT NULL DEFAULT '',
   `created_at` VARCHAR(32) NOT NULL,
   UNIQUE KEY `profiles_email` (`email`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
@@ -59,6 +60,11 @@ CREATE TABLE IF NOT EXISTS `quotes` (
   `warnings` TEXT NULL,
   `review` TEXT NULL,
   `rate_version` VARCHAR(40) NOT NULL DEFAULT '',
+  `followup_opt_in` TINYINT(1) NOT NULL DEFAULT 0,
+  `followups_sent` INT NOT NULL DEFAULT 0,
+  `followup_email` VARCHAR(190) NOT NULL DEFAULT '',
+  `source` VARCHAR(60) NOT NULL DEFAULT '',
+  `cargo_enquiry_id` VARCHAR(64) NULL,
   `created_at` VARCHAR(32) NOT NULL,
   `expires_at` VARCHAR(32) NOT NULL,
   UNIQUE KEY `quotes_ref` (`ref`)
@@ -105,6 +111,8 @@ CREATE TABLE IF NOT EXISTS `shipments` (
   `delay_party` VARCHAR(80) NULL,
   `revised_eta` VARCHAR(32) NULL,
   `last_doc_reminder_at` VARCHAR(32) NULL,
+  `cargo` LONGTEXT NULL,
+  `pod` LONGTEXT NULL,
   `created_at` VARCHAR(32) NOT NULL,
   `updated_at` VARCHAR(32) NOT NULL,
   UNIQUE KEY `shipments_ref` (`ref`),
@@ -192,6 +200,10 @@ CREATE TABLE IF NOT EXISTS `documents` (
   `encrypted` TINYINT(1) NOT NULL DEFAULT 0,
   `purged_at` VARCHAR(32) NULL,
   `created_at` VARCHAR(32) NOT NULL,
+  `review_status` VARCHAR(16) NOT NULL DEFAULT 'pending',
+  `review_reason` VARCHAR(500) NULL,
+  `reviewed_by` VARCHAR(64) NULL,
+  `reviewed_at` VARCHAR(32) NULL,
   KEY `documents_ship` (`shipment_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
@@ -353,6 +365,103 @@ CREATE TABLE IF NOT EXISTS `app_config` (
   `updated_at` VARCHAR(32) NOT NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+CREATE TABLE IF NOT EXISTS `expenses` (
+  `id` VARCHAR(64) NOT NULL PRIMARY KEY,
+  `kind` VARCHAR(10) NOT NULL DEFAULT 'expense',
+  `spent_on` VARCHAR(10) NOT NULL,
+  `category` VARCHAR(60) NOT NULL DEFAULT '',
+  `description` VARCHAR(255) NOT NULL DEFAULT '',
+  `amount_ngn` DECIMAL(16,2) NOT NULL,
+  `reference` VARCHAR(120) NOT NULL DEFAULT '',
+  `receipt_path` VARCHAR(255) NULL,
+  `status` VARCHAR(10) NOT NULL DEFAULT 'active',
+  `void_reason` VARCHAR(500) NULL,
+  `voided_by` VARCHAR(64) NULL,
+  `voided_at` VARCHAR(32) NULL,
+  `created_by` VARCHAR(64) NULL,
+  `created_at` VARCHAR(32) NOT NULL,
+  `shipment_id` VARCHAR(64) NULL,
+  `approval` VARCHAR(10) NOT NULL DEFAULT 'approved',
+  `approved_by` VARCHAR(64) NULL,
+  KEY `expenses_date` (`spent_on`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS `liabilities` (
+  `id` VARCHAR(64) NOT NULL PRIMARY KEY,
+  `kind` VARCHAR(12) NOT NULL DEFAULT 'other',
+  `description` VARCHAR(255) NOT NULL DEFAULT '',
+  `amount_ngn` DECIMAL(16,2) NOT NULL,
+  `due_on` VARCHAR(10) NULL,
+  `shipment_id` VARCHAR(64) NULL,
+  `payment_id` VARCHAR(64) NULL,
+  `status` VARCHAR(8) NOT NULL DEFAULT 'open',
+  `paid_at` VARCHAR(32) NULL,
+  `paid_ref` VARCHAR(120) NULL,
+  `created_by` VARCHAR(64) NULL,
+  `created_at` VARCHAR(32) NOT NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS `bank_lines` (
+  `id` VARCHAR(64) NOT NULL PRIMARY KEY,
+  `account` VARCHAR(60) NOT NULL DEFAULT 'Bank',
+  `date` VARCHAR(10) NOT NULL,
+  `description` VARCHAR(255) NOT NULL DEFAULT '',
+  `reference` VARCHAR(120) NOT NULL DEFAULT '',
+  `amount_ngn` DECIMAL(16,2) NOT NULL,
+  `matched_kind` VARCHAR(16) NULL,
+  `matched_id` VARCHAR(64) NULL,
+  `match_note` VARCHAR(255) NOT NULL DEFAULT '',
+  `matched_by` VARCHAR(64) NULL,
+  `matched_at` VARCHAR(32) NULL,
+  `created_by` VARCHAR(64) NULL,
+  `created_at` VARCHAR(32) NOT NULL,
+  KEY `bank_lines_date` (`date`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS `periods` (
+  `id` VARCHAR(7) NOT NULL PRIMARY KEY,
+  `status` VARCHAR(8) NOT NULL DEFAULT 'open',
+  `closed_by` VARCHAR(64) NULL,
+  `closed_name` VARCHAR(190) NOT NULL DEFAULT '',
+  `closed_at` VARCHAR(32) NULL,
+  `summary` LONGTEXT NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS `distributions` (
+  `id` VARCHAR(64) NOT NULL PRIMARY KEY,
+  `period_from` VARCHAR(7) NOT NULL,
+  `period_to` VARCHAR(7) NOT NULL,
+  `total_ngn` DECIMAL(16,2) NOT NULL,
+  `lines` LONGTEXT NOT NULL,
+  `status` VARCHAR(10) NOT NULL DEFAULT 'pending',
+  `approval_id` VARCHAR(64) NULL,
+  `paid_ref` VARCHAR(120) NULL,
+  `paid_at` VARCHAR(32) NULL,
+  `created_by` VARCHAR(64) NULL,
+  `created_at` VARCHAR(32) NOT NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS `complaints` (
+  `id` VARCHAR(64) NOT NULL PRIMARY KEY,
+  `ref` VARCHAR(32) NOT NULL,
+  `user_id` VARCHAR(64) NULL,
+  `shipment_id` VARCHAR(64) NULL,
+  `name` VARCHAR(190) NOT NULL DEFAULT '',
+  `email` VARCHAR(190) NOT NULL DEFAULT '',
+  `phone` VARCHAR(40) NOT NULL DEFAULT '',
+  `category` VARCHAR(40) NOT NULL DEFAULT '',
+  `subject` VARCHAR(255) NOT NULL DEFAULT '',
+  `status` VARCHAR(12) NOT NULL DEFAULT 'open',
+  `priority` VARCHAR(8) NOT NULL DEFAULT 'normal',
+  `owner_id` VARCHAR(64) NULL,
+  `thread` LONGTEXT NOT NULL,
+  `due_at` VARCHAR(32) NOT NULL,
+  `resolved_at` VARCHAR(32) NULL,
+  `created_at` VARCHAR(32) NOT NULL,
+  `updated_at` VARCHAR(32) NOT NULL,
+  UNIQUE KEY `complaints_ref` (`ref`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 CREATE TABLE IF NOT EXISTS `cargo_enquiries` (
   `id` VARCHAR(64) NOT NULL PRIMARY KEY,
   `ref` VARCHAR(32) NOT NULL,
@@ -373,6 +482,8 @@ CREATE TABLE IF NOT EXISTS `cargo_enquiries` (
   `status` VARCHAR(16) NOT NULL DEFAULT 'new',
   `staff_note` TEXT NOT NULL,
   `quoted_ngn` DECIMAL(16,2) NULL,
+  `quote_id` VARCHAR(64) NULL,
+  `shipment_id` VARCHAR(64) NULL,
   `created_at` VARCHAR(32) NOT NULL,
   `updated_at` VARCHAR(32) NOT NULL,
   UNIQUE KEY `cargo_ref` (`ref`)
