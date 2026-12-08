@@ -1,4 +1,5 @@
-import { TestMessageForm } from "@/components/AdminControls";
+import { loadDemoAction, removeDemoAction } from "@/app/actions/admin-system";
+import { ActionForm, TestMessageForm } from "@/components/AdminControls";
 import { requirePerm } from "@/lib/auth";
 import { keyStatus } from "@/lib/crypto";
 import {
@@ -44,13 +45,35 @@ export default async function SystemPage() {
     {
       name: "Environment",
       state: IS_PRODUCTION ? "ok" : "fallback",
-      detail: IS_PRODUCTION ? "Production: no sample data, no simulated payments, MFA required for staff." : `${APP_ENV}: a test site.${SIMULATE_PAYMENTS ? " Payments are simulated." : ""}`,
+      detail: IS_PRODUCTION
+        ? "Production: no sample data, no simulated payments, MFA required for staff."
+        : `${APP_ENV}: a test site.${SIMULATE_PAYMENTS ? " Payments are simulated." : ""}`,
       fix: IS_PRODUCTION ? undefined : "On the live site set APP_ENV=production.",
     },
-    { name: "File encryption", state: key.ok ? "ok" : IS_PRODUCTION ? "error" : "fallback", detail: key.detail, fix: key.ok ? "Keep a copy of FILE_ENCRYPTION_KEY in the password manager: without it, uploaded files can't be read." : "Set FILE_ENCRYPTION_KEY (64 hex characters) and keep a copy offline." },
-    { name: "Virus scanning", state: scan.ok ? "ok" : "fallback", detail: scan.detail, fix: scan.ok ? undefined : "Ask the host whether ClamAV is installed and set CLAMSCAN_PATH." },
-    { name: "Staff MFA", state: REQUIRE_STAFF_MFA ? "ok" : IS_PRODUCTION ? "error" : "fallback", detail: REQUIRE_STAFF_MFA ? "Every staff sign-in needs an authenticator code." : "Off on this test site (REQUIRE_STAFF_MFA=no)." },
-    { name: "Error alerts", state: ALERT_EMAIL || STAFF_EMAIL ? "ok" : "fallback", detail: ALERT_EMAIL || STAFF_EMAIL ? `Errors and failed jobs email ${ALERT_EMAIL || STAFF_EMAIL}` : "No ALERT_EMAIL: errors are only in the server log." },
+    {
+      name: "File encryption",
+      state: key.ok ? "ok" : IS_PRODUCTION ? "error" : "fallback",
+      detail: key.detail,
+      fix: key.ok
+        ? "Keep a copy of FILE_ENCRYPTION_KEY in the password manager: without it, uploaded files can't be read."
+        : "Set FILE_ENCRYPTION_KEY (64 hex characters) and keep a copy offline.",
+    },
+    {
+      name: "Virus scanning",
+      state: scan.ok ? "ok" : "fallback",
+      detail: scan.detail,
+      fix: scan.ok ? undefined : "Ask the host whether ClamAV is installed and set CLAMSCAN_PATH.",
+    },
+    {
+      name: "Staff MFA",
+      state: REQUIRE_STAFF_MFA ? "ok" : IS_PRODUCTION ? "error" : "fallback",
+      detail: REQUIRE_STAFF_MFA ? "Every staff sign-in needs an authenticator code." : "Off on this test site (REQUIRE_STAFF_MFA=no).",
+    },
+    {
+      name: "Error alerts",
+      state: ALERT_EMAIL || STAFF_EMAIL ? "ok" : "fallback",
+      detail: ALERT_EMAIL || STAFF_EMAIL ? `Errors and failed jobs email ${ALERT_EMAIL || STAFF_EMAIL}` : "No ALERT_EMAIL: errors are only in the server log.",
+    },
     {
       name: "Database",
       state: !health.ok ? "error" : DB_MODE === "mysql" ? "ok" : "fallback",
@@ -66,7 +89,11 @@ export default async function SystemPage() {
     {
       name: "Payments (Paystack)",
       state: PAYSTACK_SECRET_KEY ? "ok" : "fallback",
-      detail: PAYSTACK_SECRET_KEY ? (PAYSTACK_TEST ? "Test mode: no real money moves. Use Paystack's test cards." : "LIVE mode: real money") : "No key: Pay now marks bills paid at once (simulated).",
+      detail: PAYSTACK_SECRET_KEY
+        ? PAYSTACK_TEST
+          ? "Test mode: no real money moves. Use Paystack's test cards."
+          : "LIVE mode: real money"
+        : "No key: Pay now marks bills paid at once (simulated).",
       fix: PAYSTACK_SECRET_KEY ? `Webhook URL to set in Paystack: ${SITE_URL}/api/paystack/webhook` : "Add PAYSTACK_SECRET_KEY (sk_test_...).",
     },
     {
@@ -114,7 +141,8 @@ export default async function SystemPage() {
       <div>
         <h1 className="text-3xl font-extrabold tracking-tight">System check</h1>
         <p className="mt-1 max-w-3xl text-ink-2">
-          What is connected. &quot;Fallback&quot; means the portal still works, but that part is simulated until you add its key in Setup Node.js App and restart. Address: {SITE_URL}
+          What is connected. &quot;Fallback&quot; means the portal still works, but that part is simulated until you add its key in Setup Node.js App and restart. Address:{" "}
+          {SITE_URL}
           {ADMIN_EMAIL ? ` · First staff login: ${ADMIN_EMAIL}` : ""}
         </p>
       </div>
@@ -135,6 +163,23 @@ export default async function SystemPage() {
         <p className="mb-3 text-sm text-ink-2">Checks that SMS, WhatsApp or email really arrive.</p>
         <TestMessageForm defaultEmail={admin.email} defaultPhone={admin.phone} />
       </section>
+      {admin.role === "owner" && !IS_PRODUCTION && (
+        <section className="card p-5">
+          <h2 className="mb-1 text-lg font-extrabold">Demo data (test site only)</h2>
+          <p className="mb-3 text-sm text-ink-2">
+            Adds about a year of sample clients, files, payments and expenses, plus the demo staff logins, so the dashboard, finance pages and reports have something to show. Real
+            data is not touched. Remove it before real clients use this site. Not available on the live site.
+          </p>
+          <div className="flex flex-wrap gap-3">
+            <ActionForm action={loadDemoAction} submit="Load demo data" btn="btn-primary !py-2.5">
+              <span />
+            </ActionForm>
+            <ActionForm action={removeDemoAction} submit="Remove demo data" btn="btn-ghost !py-2.5" confirm="Remove all the sample records, including the demo staff logins?">
+              <span />
+            </ActionForm>
+          </div>
+        </section>
+      )}
       <section className="card p-5">
         <h2 className="mb-3 text-lg font-extrabold">Message log (latest 60)</h2>
         <div className="overflow-x-auto">
