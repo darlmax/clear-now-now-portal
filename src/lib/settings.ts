@@ -1,4 +1,5 @@
 import "server-only";
+import { suggestedList } from "./expense-categories";
 import { setRoleOverrides, type RoleOverrides } from "./roles";
 import { cache } from "react";
 import { db, nowIso } from "./db";
@@ -76,7 +77,7 @@ export type ConfigShape = {
 };
 export type Partner = { name: string; pct: number; note: string };
 export type ProfitShare = { tax_pct: number; retain_pct: number; partners: Partner[]; categories: string[] };
-export const EXPENSE_CATEGORIES = ["Rent and office", "Salaries and staff", "Data, phone and internet", "Transport and fuel", "Marketing", "Bank and Paystack charges", "Software and hosting", "Professional fees (legal, accounting)", "Licences and permits", "Repairs and equipment", "Other"];
+export const EXPENSE_CATEGORIES = suggestedList();
 export type Testimonial = { name: string; detail: string; quote: string };
 
 const THIRD = "Third-party costs (duty, freight, terminal, shipping line) are passed through at cost with receipts; they are not our fee.";

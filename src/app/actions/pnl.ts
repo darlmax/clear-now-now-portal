@@ -12,8 +12,7 @@ const str = (fd: FormData, k: string, max = 255) =>
     .trim()
     .slice(0, max);
 const refresh = () => {
-  revalidatePath("/admin/pnl");
-  revalidatePath("/admin");
+  for (const p of ["/admin/finance/pnl", "/admin/finance/profit-sharing", "/admin/finance/expenses", "/admin/finance", "/admin"]) revalidatePath(p);
 };
 
 /** Records a running cost (rent, salaries...) or other income for the profit and loss report. */
@@ -111,7 +110,7 @@ export async function saveProfitShareAction(value: ProfitShare): Promise<R> {
           .slice(0, 200),
       }))
       .filter((p) => p.name || p.pct),
-    categories: Array.from(new Set((value.categories ?? []).map((c) => String(c).trim().slice(0, 60)).filter(Boolean))).slice(0, 40),
+    categories: (await getConfig("profit_share")).categories,
   };
   if (!ok(next.tax_pct) || !ok(next.retain_pct)) return { error: "Percentages must be between 0 and 100." };
   if (next.partners.length === 0) return { error: "Add at least one partner." };
@@ -123,7 +122,6 @@ export async function saveProfitShareAction(value: ProfitShare): Promise<R> {
     return {
       error: `Partners' shares must add up to 100%. They add up to ${total}% now.`,
     };
-  if (next.categories.length === 0) return { error: "Keep at least one cost category." };
   const before = await getConfig("profit_share");
   const ch = diff(before as unknown as Record<string, unknown>, next as unknown as Record<string, unknown>);
   if (!ch.changed) return { ok: "No change." };
@@ -134,4 +132,22 @@ export async function saveProfitShareAction(value: ProfitShare): Promise<R> {
   });
   refresh();
   return { ok: "Saved. The split below uses the new figures." };
+}
+
+/** Saves the expense categories staff pick from. Lines starting with "#" are group headings. */
+export async function saveExpenseCategoriesAction(lines: string[]): Promise<R> {
+  const a = await permOrError("expenses.record");
+  if ("error" in a) return a;
+  const seen = new Set<string>();
+  const categories = (lines ?? [])
+    .map((c) => String(c).trim().slice(0, 80))
+    .filter((c) => c && (c.startsWith("#") || (!seen.has(c) && seen.add(c))))
+    .slice(0, 200);
+  if (!categories.some((c) => !c.startsWith("#"))) return { error: "Keep at least one category." };
+  const before = await getConfig("profit_share");
+  if (JSON.stringify(before.categories) === JSON.stringify(categories)) return { ok: "No change." };
+  await setConfig("profit_share", { ...before, categories }, a.user.id);
+  await audit(a.user, "expense_categories.changed", "app_config", "profit_share", { before: { categories: before.categories }, after: { categories } });
+  refresh();
+  return { ok: "Categories saved." };
 }

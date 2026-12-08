@@ -4,7 +4,8 @@ import { usePathname } from "next/navigation";
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { Mark } from "./Logo";
 
-export type NavItem = { href: string; label: string; icon: IconName; badge?: number };
+export type NavSub = { href: string; label: string; exact?: boolean };
+export type NavItem = { href: string; label: string; icon: IconName; badge?: number; children?: NavSub[] };
 export type NavGroup = { title: string; items: NavItem[] };
 
 const P: Record<string, string> = {
@@ -19,7 +20,8 @@ const P: Record<string, string> = {
   users: "M16 19v-1a4 4 0 0 0-4-4H7a4 4 0 0 0-4 4v1M9.5 10a3 3 0 1 0 0-6 3 3 0 0 0 0 6M21 19v-1a4 4 0 0 0-3-3.9M16 4.1a3 3 0 0 1 0 5.8",
   roles: "M7 11V8a5 5 0 0 1 10 0v3M5 11h14v10H5zm7 4v2",
   audit: "M9 5h10M9 12h10M9 19h10M5 5h.01M5 12h.01M5 19h.01",
-  settings: "M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6m7.4-3a7.4 7.4 0 0 0-.1-1.2l2-1.6-2-3.4-2.4 1a7 7 0 0 0-2-1.2L14.5 2h-5l-.4 2.6a7 7 0 0 0-2 1.2l-2.4-1-2 3.4 2 1.6a7.4 7.4 0 0 0 0 2.4l-2 1.6 2 3.4 2.4-1a7 7 0 0 0 2 1.2l.4 2.6h5l.4-2.6a7 7 0 0 0 2-1.2l2.4 1 2-3.4-2-1.6c.1-.4.1-.8.1-1.2",
+  settings:
+    "M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6m7.4-3a7.4 7.4 0 0 0-.1-1.2l2-1.6-2-3.4-2.4 1a7 7 0 0 0-2-1.2L14.5 2h-5l-.4 2.6a7 7 0 0 0-2 1.2l-2.4-1-2 3.4 2 1.6a7.4 7.4 0 0 0 0 2.4l-2 1.6 2 3.4 2.4-1a7 7 0 0 0 2 1.2l.4 2.6h5l.4-2.6a7 7 0 0 0 2-1.2l2.4 1 2-3.4-2-1.6c.1-.4.1-.8.1-1.2",
   wording: "M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4",
   launch: "M5 19c1-4 3-7 7-9l2 2c-2 4-5 6-9 7zM14 10l5-5m-2 6 3 1-3 3m-5-9-1 3 3-3",
   system: "M3 12h4l3-8 4 16 3-8h4",
@@ -63,10 +65,14 @@ function Nav({ groups, collapsed, onPick }: { groups: NavGroup[]; collapsed: boo
     <nav className="flex flex-col gap-5 text-sm" aria-label="Staff menu">
       {groups.map((g) => (
         <div key={g.title}>
-          {collapsed ? <div className="mx-3 mb-2 border-t border-white/10" /> : <p className="mb-1.5 px-3 text-[11px] font-extrabold tracking-wider text-white/45 uppercase">{g.title}</p>}
+          {collapsed ? (
+            <div className="mx-3 mb-2 border-t border-white/10" />
+          ) : (
+            <p className="mb-1.5 px-3 text-[11px] font-extrabold tracking-wider text-white/45 uppercase">{g.title}</p>
+          )}
           <ul className="flex flex-col gap-0.5">
             {g.items.map((it) => {
-              const on = active(path, it.href);
+              const on = active(path, it.href) || !!it.children?.some((c) => active(path, c.href));
               return (
                 <li key={it.href}>
                   <Link
@@ -83,6 +89,25 @@ function Nav({ groups, collapsed, onPick }: { groups: NavGroup[]; collapsed: boo
                       <span className={`rounded-full bg-amber px-1.5 text-[11px] font-extrabold text-navy ${collapsed ? "absolute top-1 right-1" : ""}`}>{it.badge}</span>
                     )}
                   </Link>
+                  {!collapsed && it.children && (
+                    <ul className="mt-0.5 mb-1 ml-[1.35rem] flex flex-col gap-0.5 border-l border-white/15 pl-3">
+                      {it.children.map((c) => {
+                        const sub = c.exact ? path === c.href : active(path, c.href);
+                        return (
+                          <li key={c.href}>
+                            <Link
+                              href={c.href}
+                              onClick={onPick}
+                              aria-current={sub ? "page" : undefined}
+                              className={`block rounded-lg px-2.5 py-1.5 text-[13px] font-semibold transition ${sub ? "bg-white/12 text-white" : "text-white/60 hover:bg-white/8 hover:text-white"}`}
+                            >
+                              {c.label}
+                            </Link>
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  )}
                 </li>
               );
             })}
@@ -101,7 +126,11 @@ export function AdminShell({ groups, name, role, topRight, children }: { groups:
   useEffect(() => {
     document.body.style.overflow = open ? "hidden" : "";
   }, [open]);
-  const title = groups.flatMap((g) => g.items).find((i) => active(path ?? "", i.href))?.label ?? "Staff";
+  const title =
+    groups
+      .flatMap((g) => g.items.flatMap((i) => [i, ...(i.children ?? []).map((c) => ({ ...c, label: c.label === "Overview" ? i.label : c.label }))]))
+      .filter((i) => active(path ?? "", i.href))
+      .sort((a, b) => b.href.length - a.href.length)[0]?.label ?? "Staff";
   const brand = (small: boolean) => (
     <Link href="/admin" className="flex items-center gap-2.5 px-2" aria-label="Staff dashboard">
       <Mark size={30} color="#FFFFFF" tick="#2BD38A" />
@@ -117,17 +146,28 @@ export function AdminShell({ groups, name, role, topRight, children }: { groups:
   );
   return (
     <div className="flex min-h-[100dvh] bg-[#f3f6fa]">
-      <aside className={`sticky top-0 hidden h-[100dvh] shrink-0 flex-col bg-navy py-5 text-white transition-[width] duration-200 lg:flex print:hidden ${collapsed ? "w-[76px] px-2" : "w-64 px-3"}`}>
+      <aside
+        className={`sticky top-0 hidden h-[100dvh] shrink-0 flex-col bg-navy py-5 text-white transition-[width] duration-200 lg:flex print:hidden ${collapsed ? "w-[76px] px-2" : "w-64 px-3"}`}
+      >
         {brand(collapsed)}
         <div className="mt-7 flex-1 overflow-y-auto pr-1">
           <Nav groups={groups} collapsed={collapsed} />
         </div>
         <div className="mt-4 flex flex-col gap-1 border-t border-white/10 pt-4">
-          <Link href="/" className={`flex items-center gap-3 rounded-xl px-3 py-2 text-sm font-semibold text-white/60 hover:bg-white/8 hover:text-white ${collapsed ? "justify-center" : ""}`} title="View website">
+          <Link
+            href="/"
+            className={`flex items-center gap-3 rounded-xl px-3 py-2 text-sm font-semibold text-white/60 hover:bg-white/8 hover:text-white ${collapsed ? "justify-center" : ""}`}
+            title="View website"
+          >
             <Icon name="site" />
             {!collapsed && "View website"}
           </Link>
-          <button type="button" onClick={toggle} className={`flex items-center gap-3 rounded-xl px-3 py-2 text-sm font-semibold text-white/60 hover:bg-white/8 hover:text-white ${collapsed ? "justify-center" : ""}`} aria-label={collapsed ? "Expand menu" : "Collapse menu"}>
+          <button
+            type="button"
+            onClick={toggle}
+            className={`flex items-center gap-3 rounded-xl px-3 py-2 text-sm font-semibold text-white/60 hover:bg-white/8 hover:text-white ${collapsed ? "justify-center" : ""}`}
+            aria-label={collapsed ? "Expand menu" : "Collapse menu"}
+          >
             <Icon name="collapse" className={`size-5 transition ${collapsed ? "rotate-180" : ""}`} />
             {!collapsed && "Collapse menu"}
           </button>

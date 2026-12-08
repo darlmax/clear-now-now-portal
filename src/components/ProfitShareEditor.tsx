@@ -10,7 +10,6 @@ const naira = (n: number) => `₦${Math.round(n).toLocaleString("en-NG")}`;
 /** Owner's settings for the profit share, with a live preview of the split on this period's net profit. */
 export function ProfitShareEditor({ value, net }: { value: ProfitShare; net: number }) {
   const [v, setV] = useState<ProfitShare>(value);
-  const [cats, setCats] = useState(value.categories.join("\n"));
   const [msg, setMsg] = useState<R>();
   const [pending, start] = useTransition();
   const total = Math.round(v.partners.reduce((a, p) => a + (Number(p.pct) || 0), 0) * 100) / 100;
@@ -99,26 +98,8 @@ export function ProfitShareEditor({ value, net }: { value: ProfitShare; net: num
           </ul>
         )}
       </div>
-      <label className="field">
-        <span>Cost categories (one per line, shown when staff record a cost)</span>
-        <textarea className="input min-h-32" value={cats} onChange={(e) => setCats(e.target.value)} />
-      </label>
       <Status s={msg} />
-      <button
-        type="button"
-        className="btn-primary self-start !py-2"
-        disabled={pending}
-        onClick={() =>
-          start(async () =>
-            setMsg(
-              await saveProfitShareAction({
-                ...v,
-                categories: cats.split("\n"),
-              }),
-            ),
-          )
-        }
-      >
+      <button type="button" className="btn-primary self-start !py-2" disabled={pending} onClick={() => start(async () => setMsg(await saveProfitShareAction(v)))}>
         {pending ? "Saving…" : "Save profit share"}
       </button>
     </div>

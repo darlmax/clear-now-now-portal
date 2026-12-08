@@ -193,14 +193,16 @@ export function seedData(): Partial<{ [K in TableName]: Tables[K][] }> {
     created_at: day(n),
   });
   const expenses = [
-    exp(-2, "Data, phone and internet", "Office internet and staff data bundles", 25000),
-    exp(-3, "Transport and fuel", "Fuel for port runs to PTML and Tin Can", 30000),
-    exp(-4, "Software and hosting", "Hosting, domain and SMS credit", 15000),
-    exp(-5, "Bank and Paystack charges", "Paystack and bank transfer charges", 5000),
-    exp(-6, "Commission", "Marine insurer referral commission", 40000, "income"),
-    exp(-33, "Data, phone and internet", "Office internet and staff data bundles", 25000),
-    exp(-35, "Transport and fuel", "Fuel for port runs", 20000),
-    exp(-38, "Marketing", "Instagram and WhatsApp adverts", 30000),
+    exp(-2, "Internet and data bundles", "Office internet and staff data bundles", 25000),
+    exp(-3, "Fuel for company vehicles", "Fuel for port runs to PTML and Tin Can", 30000),
+    exp(-4, "Website hosting and domain", "Hosting, domain and SMS credit", 15000),
+    exp(-5, "Paystack charges", "Paystack and bank transfer charges", 5000),
+    exp(-7, "Stationery (paper, pens, files, envelopes)", "A4 paper, files and pens", 6500),
+    exp(-8, "Refreshments and drinking water", "Dispenser water and tea for the office", 4000),
+    exp(-6, "Commission received", "Marine insurer referral commission", 40000, "income"),
+    exp(-33, "Internet and data bundles", "Office internet and staff data bundles", 25000),
+    exp(-35, "Taxi, bike and bus fares", "Bike fares for port runs", 20000),
+    exp(-38, "Online and social media adverts", "Instagram and WhatsApp adverts", 30000),
   ];
   return {
     expenses,

@@ -107,6 +107,18 @@ export type Statement = {
   netProfit: number;
 };
 
+export type RevenueLine = {
+  date: string;
+  source: "fee" | "income";
+  fileId: string | null;
+  fileRef: string;
+  client: string;
+  service: string | null;
+  label: string;
+  reference: string;
+  amount: number;
+};
+
 export type ShareLine = {
   label: string;
   pct: number;
@@ -221,7 +233,41 @@ export async function profitAndLoss(periodsWanted: Period[]) {
       netProfit: Math.round(grossProfit - costs),
     };
   };
-  return { statements: periodsWanted.map(statement), entries: expenses };
+  /** Every item of revenue in a period: our fee part of each client payment, and other income entries. */
+  const revenueLines = (p: Period): RevenueLine[] => {
+    const out: RevenueLine[] = [];
+    for (const f of files)
+      for (const pay of f.ps) {
+        const d = dayOf(pay.paid_at);
+        const v = inP(d, p) ? feeShare(pay, f.fee, f.up, f.s.service) : 0;
+        if (v)
+          out.push({
+            date: d,
+            source: "fee",
+            fileId: f.s.id,
+            fileRef: f.s.ref,
+            client: f.s.consignee_name,
+            service: f.s.service,
+            label: pay.label || `Payment ${pay.pay_stage}`,
+            reference: pay.reference,
+            amount: Math.round(v),
+          });
+      }
+    for (const e of live.filter((x) => x.kind === "income" && inP(x.spent_on, p)))
+      out.push({
+        date: e.spent_on,
+        source: "income",
+        fileId: null,
+        fileRef: "",
+        client: "",
+        service: null,
+        label: `${e.category}: ${e.description}`,
+        reference: e.reference,
+        amount: Number(e.amount_ngn),
+      });
+    return out.sort((a, b) => (a.date < b.date ? 1 : -1));
+  };
+  return { statements: periodsWanted.map(statement), entries: expenses, revenueLines };
 }
 
 /** The last n calendar months, oldest first, for the month-by-month table. */
