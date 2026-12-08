@@ -218,7 +218,7 @@ export default async function MoneyPage() {
                 <th className="text-right">Tax</th>
                 <th className="text-right">Kept</th>
                 <th className="text-right">Partners</th>
-                <th>Split from</th>
+                <th className="pl-4">Split from</th>
                 <th>Month</th>
               </tr>
             </thead>
@@ -233,7 +233,7 @@ export default async function MoneyPage() {
                     <td className="text-right">{ngn(s.tax)}</td>
                     <td className="text-right">{ngn(s.retained)}</td>
                     <td className="text-right">{ngn(s.distributable)}</td>
-                    <td className="text-xs">{s.version === "2000-01" ? "start" : s.version}</td>
+                    <td className="pl-4 text-xs">{s.version === "2000-01" ? "Original" : s.version}</td>
                     <td className="text-xs font-bold">{s.closed ? "Closed" : "Open"}</td>
                   </tr>
                 ))}
