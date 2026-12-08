@@ -102,6 +102,8 @@ const HOME_LABELS: Partial<Record<keyof HomepageText, string>> = {
   stages_heading: "Stages heading",
   stages_text: "Stages text",
   targets_note: "Small print on timelines",
+  money_heading: "Where your money goes: heading",
+  money_text: "Where your money goes: text",
   trust_heading: "Heading above company details",
   reviews_heading: "Heading above client reviews",
   cta_heading: "Bottom call to action heading",
@@ -236,6 +238,7 @@ export function HomepageEditor({ value, defaults, readOnly }: { value: HomepageT
               <Field label="Small text" value={t.sub} onChange={(x) => s({ ...t, sub: x })} readOnly={readOnly} />
               <Field label="Link" value={t.link} onChange={(x) => s({ ...t, link: x })} readOnly={readOnly} />
               <Field label="Icon" value={t.icon} onChange={(x) => s({ ...t, icon: x })} readOnly={readOnly} />
+              <Field label="Photo (builtin:port-dusk, terminal-night, ship-berth-dusk, roro-deck, ship-at-sea, tow-truck, or an https address)" value={t.photo ?? ""} onChange={(x) => s({ ...t, photo: x })} readOnly={readOnly} />
             </>
           )}
         />
@@ -265,6 +268,22 @@ export function HomepageEditor({ value, defaults, readOnly }: { value: HomepageT
           setItems={(x) => set("promises", x)}
           blank={{ title: "", text: "" }}
           addLabel="Add a promise"
+          readOnly={readOnly}
+          render={(p, s) => (
+            <>
+              <Field label="Title" value={p.title} onChange={(x) => s({ ...p, title: x })} readOnly={readOnly} />
+              <Field label="Text" long value={p.text} onChange={(x) => s({ ...p, text: x })} readOnly={readOnly} />
+            </>
+          )}
+        />
+      </div>
+      <div>
+        <h3 className="mb-2 font-extrabold">Where your money goes (points)</h3>
+        <ListEditor
+          items={v.money_points}
+          setItems={(x) => set("money_points", x)}
+          blank={{ title: "", text: "" }}
+          addLabel="Add a point"
           readOnly={readOnly}
           render={(p, s) => (
             <>

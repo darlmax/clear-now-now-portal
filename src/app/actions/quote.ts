@@ -4,6 +4,7 @@ import { db } from "@/lib/db";
 import { getRateBook, saveQuote } from "@/lib/portal";
 import { computeQuote } from "@/lib/quote";
 import type { QuoteInput, QuoteResult, Service } from "@/lib/types";
+import { cleanSource } from "@/lib/sources";
 
 const SERVICES: Service[] = ["full", "ship_only", "ship_support", "clear_only", "clear_deliver"];
 const pick = <T extends string>(v: unknown, list: readonly T[], d: T): T => (list.includes(v as T) ? (v as T) : d);
@@ -71,4 +72,22 @@ export async function findQuoteAction(_: { error?: string; ref?: string } | unde
     if (!ok) return { error: "That email or phone doesn't match the account this quote was saved to." };
   }
   return { ref: q.ref };
+}
+
+/** "Remind me about this quote": only with the client's consent; at most two reminders (after 2 and 6 days), stop at any time. */
+export async function quoteFollowupAction(_: { error?: string; ok?: string } | undefined, fd: FormData): Promise<{ error?: string; ok?: string }> {
+  const ref = String(fd.get("ref") ?? "").trim();
+  const q = await db.get("quotes", { ref });
+  if (!q) return { error: "Quote not found." };
+  if (fd.get("stop") === "1") {
+    await db.update("quotes", { id: q.id }, { followup_opt_in: false });
+    return { ok: "Done. We won't send reminders about this quote." };
+  }
+  if (!fd.get("consent")) return { error: "Tick the box to agree to the reminders." };
+  const user = await getUser();
+  const email = String(fd.get("email") ?? "").trim().toLowerCase().slice(0, 190);
+  if (!user && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return { error: "Enter the email to send the reminders to." };
+  const source = cleanSource(fd.get("source"));
+  await db.update("quotes", { id: q.id }, { followup_opt_in: true, followup_email: user ? "" : email, ...(source ? { source } : {}), ...(user && !q.user_id ? { user_id: user.id } : {}) });
+  return { ok: "Thanks. We'll remind you in 2 days and again in 6 days if you haven't booked. You can stop the reminders here at any time." };
 }

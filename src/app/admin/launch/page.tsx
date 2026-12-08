@@ -8,6 +8,7 @@ import { dateTime } from "@/lib/format";
 import { fxBook } from "@/lib/fx";
 import { can, isStaff } from "@/lib/roles";
 import { getConfig, TBC } from "@/lib/settings";
+import { getGovernance, isFounder } from "@/lib/governance";
 
 export const metadata = { title: "Staff · Launch gate" };
 
@@ -37,6 +38,8 @@ export default async function LaunchPage() {
     getConfig("launch_signoff"),
     db.list("payment_events", { limit: 1 }),
   ]);
+  const [gov, rule, periods] = await Promise.all([getGovernance(), getConfig("revenue_rule"), db.list("periods")]);
+  const founderList = profiles.filter((p) => isFounder(p) && p.active !== false);
   const today = new Date().toISOString().slice(0, 10);
   const staff = profiles.filter((p) => isStaff(p.role) && p.active !== false);
   const noMfa = staff.filter((p) => !creds.find((c) => c.id === p.id)?.mfa_enabled);
@@ -58,6 +61,11 @@ export default async function LaunchPage() {
     { area: "People", name: "Every staff member has their own login with MFA", ok: noMfa.length === 0, detail: noMfa.length ? `Not set up: ${noMfa.map((p) => p.full_name).join(", ")}` : `${staff.length} staff` },
     { area: "Security", name: "Staff authenticator step switched on (REQUIRE_STAFF_MFA=yes)", ok: STAFF_MFA_MODE === "required", detail: STAFF_MFA_MODE === "required" ? "Required for every staff sign-in" : STAFF_MFA_MODE === "owners" ? "Owners only at the moment (REQUIRE_STAFF_MFA=owners)" : STAFF_MFA_MODE === "optional" ? "Optional at the moment" : "Off at the moment: email and password only" },
     { area: "People", name: "At least two people can approve payments (maker-checker)", ok: approvers.length >= 2, detail: `${approvers.length} can approve payments, ${rateApprovers.length} can approve rates` },
+    { area: "Founders", name: "Two founder accounts with equal rights", ok: founderList.length >= 2, detail: founderList.map((p) => p.full_name).join(", ") || "None" },
+    { area: "Founders", name: "Finance officer appointed (emergency co-approval only)", ok: !!gov.finance_officer_id, detail: profiles.find((p) => p.id === gov.finance_officer_id)?.full_name ?? "Not appointed" },
+    { area: "Founders", name: "Company bank accounts recorded (customer funds kept separate)", ok: gov.bank_accounts.length >= 2 && gov.bank_accounts.every((b) => !b.bank.includes("[to confirm]") && b.number_last4), detail: gov.bank_accounts.map((b) => `${b.name}: ${b.bank}`).join("; ") },
+    { area: "Finance", name: "Revenue rule confirmed by the accountant", ok: rule.confirmed_by_accountant, detail: rule.basis === "cash" ? "Fee counted when paid" : "Fee counted on delivery" },
+    { area: "Finance", name: "A month reconciled against the bank and closed", ok: periods.some((p) => p.status === "closed"), detail: `${periods.filter((p) => p.status === "closed").length} closed` },
     { area: "Security", name: "Production mode on", ok: IS_PRODUCTION, detail: IS_PRODUCTION ? "APP_ENV=production" : "Test site" },
     { area: "Security", name: "File encryption key set", ok: keyStatus().ok, detail: keyStatus().detail },
     { area: "Security", name: "HTTPS address", ok: SITE_URL.startsWith("https://"), detail: SITE_URL },

@@ -2,6 +2,7 @@
 import Link from "next/link";
 import { useActionState, useState } from "react";
 import { forgotAction, loginAction, passwordAction, profileAction, resetAction, signupAction } from "@/app/actions/auth";
+import { SOURCES } from "@/lib/sources";
 
 export function LoginForm({ next, demo }: { next: string; demo: boolean }) {
   const [state, action, pending] = useActionState(loginAction, undefined);
@@ -82,6 +83,15 @@ export function SignupForm({ next }: { next: string }) {
           ))}
         </div>
       </fieldset>
+      <label className="field">
+        How did you hear about us? <span className="font-normal text-ink-2">(optional)</span>
+        <select name="source" className="input" defaultValue="">
+          <option value="">Choose one</option>
+          {SOURCES.map((s) => (
+            <option key={s}>{s}</option>
+          ))}
+        </select>
+      </label>
       <label className="field">
         Full name, as on your ID
         <input className="input" name="full_name" autoComplete="name" required />

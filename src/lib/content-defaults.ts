@@ -4,7 +4,7 @@
  */
 import type { Service } from "./types";
 
-export type Tile = { title: string; sub: string; link: string; icon: string };
+export type Tile = { title: string; sub: string; link: string; icon: string; /** Photo: "builtin:<name>" or an image address. Blank = a built-in photo. */ photo?: string };
 export type Promise_ = { title: string; text: string };
 export type HeroPhoto = { url: string; credit: string };
 export type Stat = { value: string; label: string };
@@ -49,6 +49,9 @@ export type HomepageText = {
   stages_heading: string;
   stages_text: string;
   promises: Promise_[];
+  money_heading: string;
+  money_text: string;
+  money_points: Promise_[];
   targets_note: string;
   trust_heading: string;
   reviews_heading: string;
@@ -95,8 +98,8 @@ export const HOMEPAGE_DEFAULT: HomepageText = {
   kicker: "CLEAR NOW NOW",
   tagline: "SHIP · CLEAR · DELIVER",
   headline: "Your cargo. Your money. Your peace of mind.",
-  subline: "Ship and clear your vehicles and containers with confidence. Transparent pricing, verified receipts and tracking from pickup to delivery.",
-  cta_quote: "Get an instant quote",
+  subline: "We ship, clear and deliver vehicles, containers and general cargo to Nigeria: one itemised price, payments in stages with official receipts, and every step tracked in your portal by our licensed team.",
+  cta_quote: "Get a shipping or clearing quote",
   cta_track: "Track my shipment",
   hero_note: "No hidden charges. Any extra charge comes with the official document, and you approve it first.",
   hero_photos: [
@@ -148,11 +151,11 @@ export const HOMEPAGE_DEFAULT: HomepageText = {
   ],
   tiles_heading: "What would you like us to handle?",
   tiles: [
-    { title: "Ship a vehicle", sub: "USA to Nigeria", link: "/quote?service=ship_only", icon: "🚗" },
-    { title: "Clear a vehicle", sub: "Already shipped", link: "/quote?service=clear_only", icon: "📋" },
-    { title: "Ship a container", sub: "International freight", link: "/cargo?service=ship_and_clear", icon: "📦" },
-    { title: "Clear a container", sub: "Customs and port clearance", link: "/cargo?service=clear_only", icon: "🛃" },
-    { title: "Ship, clear and deliver", sub: "Complete door-to-door service", link: "/quote?service=full", icon: "🚚" },
+    { title: "Ship a vehicle", sub: "USA to Nigeria. Instant quote", link: "/quote?service=ship_only", icon: "🚗", photo: "builtin:tow-truck" },
+    { title: "Clear a vehicle", sub: "Already shipped. Instant quote", link: "/quote?service=clear_only", icon: "📋", photo: "builtin:roro-deck" },
+    { title: "Ship a container", sub: "International freight. Request a cargo quote", link: "/cargo?service=ship_and_clear", icon: "📦", photo: "builtin:ship-at-sea" },
+    { title: "Clear a container", sub: "Customs and port. Request a cargo quote", link: "/cargo?service=clear_only", icon: "🛃", photo: "builtin:terminal-night" },
+    { title: "Ship, clear and deliver", sub: "Complete door-to-door service", link: "/quote?service=full", icon: "🚚", photo: "builtin:port-dusk" },
   ],
   services_heading: "Our services compared",
   services_intro: "Take the full package, or only the part you need. Each service lists exactly what is included and what isn't.",
@@ -170,6 +173,14 @@ export const HOMEPAGE_DEFAULT: HomepageText = {
     { title: "Proof at every stage", text: "A stage turns green only when its receipt, photo or document is in your portal." },
     { title: "Pay in four stages", text: "Each bill is tied to a real amount and comes with its official receipt. Duty is paid to Customs through the bank." },
     { title: "Papers ready before arrival", text: "Form M is registered before your shipment sails and the PAAR is worked on while it is at sea, so clearing can start when it lands." },
+  ],
+  money_heading: "Where your money goes",
+  money_text: "Every naira you pay is shown line by line, and we keep money held for you apart from our fee.",
+  money_points: [
+    { title: "Our service fee", text: "Shown as its own line on every quote. It is the only part we keep." },
+    { title: "Money held for Customs and suppliers", text: "Duty, freight, terminal and shipping-line charges are passed through at cost and kept in a separate customer funds account." },
+    { title: "A receipt for every payment", text: "Each stage payment comes with its official receipt, and every third-party cost with its invoice, in your portal." },
+    { title: "Savings come back to you", text: "If a third-party cost comes in below the quote, the difference is refunded or credited to you on your final statement." },
   ],
   targets_note: "Timelines are targets, not guarantees: Customs, the shipping line and the terminal set their own pace. If anything is delayed, your portal shows why, who is responsible and the new date.",
   trust_heading: "Who you are dealing with",

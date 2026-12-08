@@ -3,7 +3,7 @@ import { updateComplaintAction } from "@/app/actions/complaints";
 import { ActionForm } from "@/components/AdminControls";
 import { requirePerm } from "@/lib/auth";
 import { db } from "@/lib/db";
-import { dateTime } from "@/lib/format";
+import { dateTime, nowMs } from "@/lib/format";
 import { isStaff } from "@/lib/roles";
 
 export const metadata = { title: "Staff · Complaints" };
@@ -16,7 +16,7 @@ export default async function ComplaintsAdmin({ searchParams }: { searchParams: 
   const [all, profiles, ships] = await Promise.all([db.list("complaints", { order: ["created_at", "desc"], limit: 300 }), db.list("profiles"), db.list("shipments")]);
   const staff = profiles.filter((p) => isStaff(p.role) && p.active);
   const list = show === "all" ? all : all.filter((c) => c.status === "open" || c.status === "in_progress");
-  const now = Date.now();
+  const now = nowMs();
   const late = all.filter((c) => (c.status === "open" || c.status === "in_progress") && new Date(c.due_at).getTime() < now).length;
   return (
     <div className="mx-auto max-w-5xl px-4 py-8">

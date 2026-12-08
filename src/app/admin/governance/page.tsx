@@ -4,7 +4,7 @@ import { ActionForm } from "@/components/AdminControls";
 import { requirePerm } from "@/lib/auth";
 import { isSuperadminEmail } from "@/lib/config";
 import { db } from "@/lib/db";
-import { dateTime, ngn } from "@/lib/format";
+import { dateTime, ngn, nowMs } from "@/lib/format";
 import { getGovernance, govOf, isFounder } from "@/lib/governance";
 import { getConfig } from "@/lib/settings";
 
@@ -34,7 +34,7 @@ export default async function GovernancePage() {
   const emergencies = approvals.filter((a) => govOf(a)?.emergency);
   const pendingFounder = approvals.filter((a) => a.status === "pending" && govOf(a));
   const founder = isFounder(me);
-  const now = Date.now();
+  const now = nowMs();
   return (
     <div className="mx-auto max-w-6xl px-4 py-8">
       <h1 className="text-3xl font-extrabold tracking-tight">Founders&apos; controls</h1>

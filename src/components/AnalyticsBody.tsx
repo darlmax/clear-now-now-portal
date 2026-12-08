@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { analytics } from "@/lib/analytics";
+import { db } from "@/lib/db";
 import { requirePerm } from "@/lib/auth";
 import { ngn, ngnShort } from "@/lib/format";
 import { can, ROLE_LABEL } from "@/lib/roles";
@@ -115,6 +116,19 @@ export async function AnalyticsBody({ sp, embedded = false }: { sp: SP; embedded
   const days = sp.days ?? "90";
   const a = await analytics({ days, service: sp.service });
   const k = a.kpi;
+  const [profs, quotes, ships] = await Promise.all([db.list("profiles"), db.list("quotes"), db.list("shipments")]);
+  const bookedBy = new Set(ships.map((x) => x.user_id));
+  const srcRows = Object.entries(
+    profs
+      .filter((p) => p.role === "customer")
+      .reduce<Record<string, { n: number; booked: number }>>((o, p) => {
+        const key = p.source || "Not given";
+        o[key] = { n: (o[key]?.n ?? 0) + 1, booked: (o[key]?.booked ?? 0) + (bookedBy.has(p.id) ? 1 : 0) };
+        return o;
+      }, {}),
+  ).sort((x, y) => y[1].n - x[1].n);
+  const optIns = quotes.filter((q) => q.followup_opt_in || (q.followups_sent ?? 0) > 0);
+  const recovered = optIns.filter((q) => ships.some((x) => x.quote_id === q.id)).length;
   const qs = new URLSearchParams(Object.entries({ days, service: sp.service ?? "" }).filter(([, v]) => v) as [string, string][]).toString();
   const range = RANGES.find(([v]) => v === days)?.[1] ?? "All time";
   return (
@@ -338,6 +352,9 @@ export async function AnalyticsBody({ sp, embedded = false }: { sp: SP; embedded
             </table>
           </div>
         )}
+      </Card>
+      <Card title="Where clients heard about us" note={`From sign-up and saved quotes. Quote reminders: ${optIns.length} clients asked for one, ${recovered} later booked.`}>
+        <HBars rows={srcRows.map(([label, v]) => ({ label: `${label} (${v.booked} booked)`, n: v.n }))} empty="No answers yet." />
       </Card>
       <p className="text-xs text-ink-2">
         Money detail per file is on the <Link href="/admin/finance" className="font-bold text-sea underline">Finance</Link> page.

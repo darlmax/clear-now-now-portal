@@ -4,6 +4,8 @@ import { CopyLink } from "@/components/CopyLink";
 import { Logo } from "@/components/Logo";
 import { PrintButton } from "@/components/PrintButton";
 import { QuoteBreakdown } from "@/components/QuoteBreakdown";
+import { QuoteFollowup } from "@/components/QuoteFollowup";
+import { getUser } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { date, dateTime } from "@/lib/format";
 import { getConfig } from "@/lib/settings";
@@ -20,7 +22,7 @@ export default async function SavedQuote({ params, searchParams }: { params: Pro
   const { saved } = await searchParams;
   const q = await db.get("quotes", { ref });
   if (!q) notFound();
-  const [booked, company, policies, qt, words] = await Promise.all([db.get("shipments", { quote_id: q.id }), getConfig("company"), getConfig("policies"), quoteText(), serviceWording()]);
+  const [booked, company, policies, qt, words, me] = await Promise.all([db.get("shipments", { quote_id: q.id }), getConfig("company"), getConfig("policies"), quoteText(), serviceWording(), getUser()]);
   const expired = new Date(q.expires_at) < new Date();
   const i = q.input;
   const clearing = isClearing(i.service);
@@ -87,6 +89,7 @@ export default async function SavedQuote({ params, searchParams }: { params: Pro
         <CopyLink />
         <PrintButton />
       </div>
+      {!booked && !expired && <QuoteFollowup refCode={q.ref} on={!!q.followup_opt_in} signedIn={!!me} />}
     </div>
   );
 }

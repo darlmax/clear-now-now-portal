@@ -99,7 +99,7 @@ export default async function CargoAdmin() {
                     <input name="fee" className="input" inputMode="numeric" placeholder="Our service fee ₦" />
                     <input name="fee_upfront" className="input" inputMode="numeric" placeholder="Part of the fee at booking (default half)" />
                   </div>
-                  <p className="text-xs text-ink-2">Leave a line's amount empty to drop it.</p>
+                  <p className="text-xs text-ink-2">Leave a line&apos;s amount empty to drop it.</p>
                 </ActionForm>
               </details>
             )}

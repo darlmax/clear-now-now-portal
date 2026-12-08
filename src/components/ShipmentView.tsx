@@ -52,7 +52,7 @@ export function ShipmentHeader({ s, b, pt }: { s: Shipment; b: ShipmentBundle; p
       </div>
       <p className="mt-4 text-xl font-extrabold text-green-2">{stage?.title}</p>
       <p className="text-sm text-white/75">
-        Stage {s.current_stage} of {total}
+        Stage {s.current_stage} of {total} · {Math.round((s.current_stage / total) * 100)}% complete
         {s.terminal ? ` · ${s.terminal} terminal` : ""}
         {s.vessel ? ` · ${s.vessel}` : ""}
         {s.eta && !s.arrived_at ? ` · ETA ${date(s.eta)}` : ""}
@@ -61,6 +61,24 @@ export function ShipmentHeader({ s, b, pt }: { s: Shipment; b: ShipmentBundle; p
       <div className="mt-4 h-2 overflow-hidden rounded-full bg-white/15">
         <div className="h-full rounded-full bg-green-2" style={{ width: `${(s.current_stage / total) * 100}%` }} />
       </div>
+      {s.pod?.verified_at && (
+        <p className="mt-3 rounded-xl bg-green-2/20 px-3 py-2 text-sm">
+          <b>Delivered</b> to {s.pod.receiver} on {date(s.pod.verified_at)}, confirmed with the one-time code sent to your phone.{" "}
+          {s.pod.signature_path && (
+            <a href={fileHref(s.pod.signature_path)!} target="_blank" className="font-bold underline">
+              Signature
+            </a>
+          )}
+          {s.pod.photo_path && (
+            <>
+              {" · "}
+              <a href={fileHref(s.pod.photo_path)!} target="_blank" className="font-bold underline">
+                Handover photo
+              </a>
+            </>
+          )}
+        </p>
+      )}
       {finish && <p className="mt-2 text-xs text-white/60">Target finish {date(s.revised_eta ?? finish)}. A target, not a guarantee: Customs and the port set their own pace.</p>}
       {s.delay_reason && (
         <p className="mt-3 rounded-xl bg-amber px-3 py-2 text-sm font-semibold text-navy">

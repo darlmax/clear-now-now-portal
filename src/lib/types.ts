@@ -127,6 +127,8 @@ export type Quote = {
   /** The client ticked "remind me about this quote". */
   followup_opt_in?: boolean;
   followups_sent?: number;
+  /** Email for the reminders when the quote was saved without an account. */
+  followup_email?: string;
   /** Where the client heard about us (marketing attribution). */
   source?: string;
   /** Container quotes: priced by hand from a cargo enquiry. */
