@@ -1,6 +1,7 @@
 import { message, payment, shipmentDefaults, stageEvent } from "./factory";
 import { hashPassword } from "./password";
 import { billFromQuote, computeQuote, type RateBook } from "./quote";
+import { demoHistory } from "./seed-demo";
 import { PLACEHOLDER_FX, seedDelivery, seedFreight, seedRefs, seedSettings, seedTowing } from "./seed-rates";
 import type { CostActual, Credential, Profile, Quote, QuoteInput, StaffRole, TableName, Tables } from "./types";
 
@@ -115,7 +116,25 @@ export function seedData(): Partial<{ [K in TableName]: Tables[K][] }> {
   };
   const q2 = computeQuote(clearInput, book);
   if (!q2.ok) throw new Error("seed clear quote failed");
-  const quote2: Quote = { ...quote, id: "quote-demo-2", ref: "CNN-Q-4MCL2R", input: clearInput, lines: q2.lines, total_ngn: q2.total_ngn, low_ngn: q2.low_ngn, high_ngn: q2.high_ngn, fx_rate: q2.fx_rate, fx_snapshot: q2.fx, us_port: q2.us_port, indicative: q2.indicative, warnings: q2.warnings, review: q2.review, rate_version: q2.rate_version, created_at: day(-3), expires_at: day(4) };
+  const quote2: Quote = {
+    ...quote,
+    id: "quote-demo-2",
+    ref: "CNN-Q-4MCL2R",
+    input: clearInput,
+    lines: q2.lines,
+    total_ngn: q2.total_ngn,
+    low_ngn: q2.low_ngn,
+    high_ngn: q2.high_ngn,
+    fx_rate: q2.fx_rate,
+    fx_snapshot: q2.fx,
+    us_port: q2.us_port,
+    indicative: q2.indicative,
+    warnings: q2.warnings,
+    review: q2.review,
+    rate_version: q2.rate_version,
+    created_at: day(-3),
+    expires_at: day(4),
+  };
 
   const shipId = "ship-demo";
   // [stage, day, note, proof]: full service, 15 stages, Form M before pickup.
@@ -132,9 +151,31 @@ export function seedData(): Partial<{ [K in TableName]: Tables[K][] }> {
     [10, -2, "Discharged at PTML terminal. Terminal free days run to the date shown.", "arrival-notice.pdf"],
   ];
   const events = steps.map(([stage, d, note, file]) =>
-    stageEvent({ id: `ev-${stage}`, shipment_id: shipId, stage, kind: "completed", note, proof_path: `seed/${file}`, proof_name: file, created_by: stage === 1 ? custId : opsId, actor_name: stage === 1 ? "Ada Okafor" : "Demo Operations", created_at: day(d) }),
+    stageEvent({
+      id: `ev-${stage}`,
+      shipment_id: shipId,
+      stage,
+      kind: "completed",
+      note,
+      proof_path: `seed/${file}`,
+      proof_name: file,
+      created_by: stage === 1 ? custId : opsId,
+      actor_name: stage === 1 ? "Ada Okafor" : "Demo Operations",
+      created_at: day(d),
+    }),
   );
-  events.push(stageEvent({ id: "ev-11u", shipment_id: shipId, stage: 11, kind: "update", note: "Examination booked for Tuesday, parking slot confirmed.", created_by: opsId, actor_name: "Demo Operations", created_at: day(-1) }));
+  events.push(
+    stageEvent({
+      id: "ev-11u",
+      shipment_id: shipId,
+      stage: 11,
+      kind: "update",
+      note: "Examination booked for Tuesday, parking slot confirmed.",
+      created_by: opsId,
+      actor_name: "Demo Operations",
+      created_at: day(-1),
+    }),
+  );
 
   const pay = (n: 1 | 2 | 3, billed: number, paid: number | null, amount: number, label: string) =>
     payment({
@@ -173,8 +214,27 @@ export function seedData(): Partial<{ [K in TableName]: Tables[K][] }> {
   });
   const qa = (k: string) => q.lines.find((l) => l.key === k)!.ngn;
 
-  const staffCreds: Credential[] = DEMO_STAFF.map(([role, email]) => ({ id: role === "owner" ? ownerId : `user-${role}`, email, hash: hashPassword(DEMO_STAFF_PASSWORD), mfa_secret: null, mfa_enabled: false, disabled: false, created_at: day(-60) }));
-  const staffProfiles: Profile[] = DEMO_STAFF.map(([role, email, name]) => ({ id: role === "owner" ? ownerId : `user-${role}`, email, full_name: name, phone: "+2348000000000", role, account_type: "individual", whatsapp_opt_in: false, active: true, email_verified_at: day(-60), created_at: day(-60) }));
+  const staffCreds: Credential[] = DEMO_STAFF.map(([role, email]) => ({
+    id: role === "owner" ? ownerId : `user-${role}`,
+    email,
+    hash: hashPassword(DEMO_STAFF_PASSWORD),
+    mfa_secret: null,
+    mfa_enabled: false,
+    disabled: false,
+    created_at: day(-60),
+  }));
+  const staffProfiles: Profile[] = DEMO_STAFF.map(([role, email, name]) => ({
+    id: role === "owner" ? ownerId : `user-${role}`,
+    email,
+    full_name: name,
+    phone: "+2348000000000",
+    role,
+    account_type: "individual",
+    whatsapp_opt_in: false,
+    active: true,
+    email_verified_at: day(-60),
+    created_at: day(-60),
+  }));
 
   const exp = (n: number, category: string, description: string, amount_ngn: number, kind: "expense" | "income" = "expense") => ({
     id: `exp-${n}-${category.slice(0, 6).replace(/\W/g, "")}`,
@@ -204,11 +264,30 @@ export function seedData(): Partial<{ [K in TableName]: Tables[K][] }> {
     exp(-35, "Taxi, bike and bus fares", "Bike fares for port runs", 20000),
     exp(-38, "Online and social media adverts", "Instagram and WhatsApp adverts", 30000),
   ];
+  const more = demoHistory(book, baseInput, clearInput, day);
   return {
-    expenses,
-    credentials: [...staffCreds, { id: custId, email: DEMO_CUSTOMER.email, hash: hashPassword(DEMO_CUSTOMER.password), mfa_secret: null, mfa_enabled: false, disabled: false, created_at: day(-46) }],
-    profiles: [...staffProfiles, { id: custId, email: DEMO_CUSTOMER.email, full_name: "Ada Okafor", phone: "+2348031234567", role: "customer", account_type: "individual", whatsapp_opt_in: true, active: true, email_verified_at: day(-46), created_at: day(-46) }],
-    quotes: [quote, quote2],
+    expenses: [...expenses, ...more.expenses],
+    credentials: [
+      ...staffCreds,
+      { id: custId, email: DEMO_CUSTOMER.email, hash: hashPassword(DEMO_CUSTOMER.password), mfa_secret: null, mfa_enabled: false, disabled: false, created_at: day(-46) },
+    ],
+    profiles: [
+      ...staffProfiles,
+      {
+        id: custId,
+        email: DEMO_CUSTOMER.email,
+        full_name: "Ada Okafor",
+        phone: "+2348031234567",
+        role: "customer",
+        account_type: "individual",
+        whatsapp_opt_in: true,
+        active: true,
+        email_verified_at: day(-46),
+        created_at: day(-46),
+      },
+      ...more.profiles,
+    ],
+    quotes: [quote, quote2, ...more.quotes],
     shipments: [
       {
         ...shipmentDefaults(),
@@ -269,17 +348,58 @@ export function seedData(): Partial<{ [K in TableName]: Tables[K][] }> {
         created_at: day(-2),
         updated_at: day(-2),
       },
+      ...more.shipments,
     ],
     stage_events: [
       ...events,
-      stageEvent({ id: "ev2-1", shipment_id: "ship-demo-2", stage: 1, kind: "completed", note: `Booked from instant quote ${quote2.ref}. Please upload the bill of lading and documents on the checklist.`, proof_path: `quote/${quote2.ref}`, proof_name: `Quote ${quote2.ref}`, created_by: custId, actor_name: "Ada Okafor", created_at: day(-2) }),
+      ...more.events,
+      stageEvent({
+        id: "ev2-1",
+        shipment_id: "ship-demo-2",
+        stage: 1,
+        kind: "completed",
+        note: `Booked from instant quote ${quote2.ref}. Please upload the bill of lading and documents on the checklist.`,
+        proof_path: `quote/${quote2.ref}`,
+        proof_name: `Quote ${quote2.ref}`,
+        created_by: custId,
+        actor_name: "Ada Okafor",
+        created_at: day(-2),
+      }),
     ],
     messages: [
-      message({ id: "msg-1", shipment_id: shipId, stage: 10, author_id: custId, author_role: "customer", author_name: "Ada Okafor", body: "Thank you! When do you expect it out of the port?", created_at: day(-1.5) }),
-      message({ id: "msg-2", shipment_id: shipId, stage: 10, author_id: opsId, author_role: "operations", author_name: "Demo Operations", body: "Exam is booked for Tuesday. Once Payment 3 is in, the terminal release can go ahead. We'll update you at each step.", created_at: day(-1) }),
-      message({ id: "msg-3", shipment_id: shipId, stage: 10, author_id: opsId, author_role: "operations", author_name: "Demo Operations", body: "Internal: PTML free days end on day 3. Chase Payment 3 tomorrow morning.", internal: true, created_at: day(-1) }),
+      message({
+        id: "msg-1",
+        shipment_id: shipId,
+        stage: 10,
+        author_id: custId,
+        author_role: "customer",
+        author_name: "Ada Okafor",
+        body: "Thank you! When do you expect it out of the port?",
+        created_at: day(-1.5),
+      }),
+      message({
+        id: "msg-2",
+        shipment_id: shipId,
+        stage: 10,
+        author_id: opsId,
+        author_role: "operations",
+        author_name: "Demo Operations",
+        body: "Exam is booked for Tuesday. Once Payment 3 is in, the terminal release can go ahead. We'll update you at each step.",
+        created_at: day(-1),
+      }),
+      message({
+        id: "msg-3",
+        shipment_id: shipId,
+        stage: 10,
+        author_id: opsId,
+        author_role: "operations",
+        author_name: "Demo Operations",
+        body: "Internal: PTML free days end on day 3. Chase Payment 3 tomorrow morning.",
+        internal: true,
+        created_at: day(-1),
+      }),
     ],
-    payments,
+    payments: [...payments, ...more.payments],
     cost_actuals: [
       actual("us_towing", qa("us_towing"), "Demo Towing LLC"),
       actual("export_filing", qa("export_filing"), "Demo Forwarding"),
