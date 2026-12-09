@@ -170,14 +170,30 @@ export const clampPct = (n: number) => Math.min(100, Math.max(0, Number(n) || 0)
  */
 export async function profitAndLoss(periodsWanted: Period[]) {
   const { db } = await import("./db");
-  const [ships, quotes, payments, actuals, refunds, expenses] = await Promise.all([
+  const { getConfig } = await import("./settings");
+  const rule = await getConfig("revenue_rule");
+  const [ships, quotes, payments, actuals, refunds, expenses, events] = await Promise.all([
     db.list("shipments"),
     db.list("quotes"),
     db.list("payments"),
     db.list("cost_actuals"),
     db.list("refunds"),
     db.list("expenses", { order: ["spent_on", "desc"] }),
+    db.list("stage_events"),
   ]);
+  /** The day a file was delivered or released (its last stage completed), for the "earned at delivery" rule. */
+  const doneOn = (s: (typeof ships)[number]) => {
+    if (s.status !== "completed") return "";
+    const last = events.filter((e) => e.shipment_id === s.id && (e.kind === "completed" || e.kind === "override")).sort((a, b) => (a.created_at < b.created_at ? 1 : -1))[0];
+    return dayOf(last?.created_at ?? s.updated_at);
+  };
+  /** When our fee from a payment counts as revenue: on payment (cash basis), or once the file is delivered (earned basis). */
+  const earnedOn = (payDay: string, s: (typeof ships)[number]) => {
+    if (rule.basis !== "delivery") return payDay;
+    const d = doneOn(s);
+    if (!d) return "";
+    return d > payDay ? d : payDay;
+  };
   const files = ships.map((s) => {
     const quote = quotes.find((x) => x.id === s.quote_id) ?? null;
     const lines = baselineLinesPure(s, quote?.lines);
@@ -195,14 +211,15 @@ export async function profitAndLoss(periodsWanted: Period[]) {
     const settledOn = L.settled ? as.filter((a) => a.status === "approved").reduce((d, a) => (dayOf(a.updated_at) > d ? dayOf(a.updated_at) : d), "") : "";
     return { s, fee, up: feeUpfront(feeLine), ps, L, settledOn };
   });
-  const live = expenses.filter((e) => e.status === "active");
+  // Only approved entries count. An expense waiting for the founders' approval is not yet a cost.
+  const live = expenses.filter((e) => e.status === "active" && (e.approval ?? "approved") === "approved");
 
   const statement = (p: Period): Statement => {
     let fees = 0;
     const feeFileIds = new Set<string>();
     for (const f of files)
       for (const pay of f.ps)
-        if (inP(dayOf(pay.paid_at), p)) {
+        if (inP(earnedOn(dayOf(pay.paid_at), f.s), p)) {
           const v = feeShare(pay, f.fee, f.up, f.s.service);
           if (v) feeFileIds.add(f.s.id);
           fees += v;
@@ -238,7 +255,7 @@ export async function profitAndLoss(periodsWanted: Period[]) {
     const out: RevenueLine[] = [];
     for (const f of files)
       for (const pay of f.ps) {
-        const d = dayOf(pay.paid_at);
+        const d = earnedOn(dayOf(pay.paid_at), f.s);
         const v = inP(d, p) ? feeShare(pay, f.fee, f.up, f.s.service) : 0;
         if (v)
           out.push({
@@ -267,7 +284,13 @@ export async function profitAndLoss(periodsWanted: Period[]) {
       });
     return out.sort((a, b) => (a.date < b.date ? 1 : -1));
   };
-  return { statements: periodsWanted.map(statement), entries: expenses, revenueLines };
+  /** Contribution margin per file: our fee, less what we absorbed on it, less running costs tagged to it. */
+  const margins = files.map((f) => {
+    const tagged = live.filter((e) => e.kind === "expense" && e.shipment_id === f.s.id).reduce((a, e) => a + Number(e.amount_ngn), 0);
+    const absorbed = f.L.settled ? Math.max(0, f.fee - (f.L.realizedMargin ?? f.fee)) : 0;
+    return { id: f.s.id, ref: f.s.ref, service: f.s.service, status: f.s.status, client: f.s.consignee_name, fee: f.fee, feeReceived: f.L.feeEarned, absorbed, tagged, margin: Math.round(f.fee - absorbed - tagged), settled: f.L.settled };
+  });
+  return { statements: periodsWanted.map(statement), entries: expenses, revenueLines, margins, basis: rule.basis };
 }
 
 /** The last n calendar months, oldest first, for the month-by-month table. */

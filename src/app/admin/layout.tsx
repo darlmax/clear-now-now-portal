@@ -13,6 +13,7 @@ const GROUPS: [string, Item[]][] = [
       ["/admin/files", "Client files", "shipments.view", "files"],
       ["/admin/approvals", "Approvals", "shipments.view", "approvals"],
       ["/admin/cargo", "Cargo enquiries", "cargo.manage", "cargo"],
+      ["/admin/complaints", "Complaints", "messages.client", "complaints"],
     ],
   ],
   [
@@ -26,6 +27,7 @@ const GROUPS: [string, Item[]][] = [
   [
     "Team",
     [
+      ["/admin/governance", "Founders' controls", "audit.view", "founders"],
       ["/admin/users", "Staff & users", "users.manage", "users"],
       ["/admin/roles", "Roles & access", "roles.manage", "roles"],
       ["/admin/audit", "Audit log", "audit.view", "audit"],
@@ -53,6 +55,8 @@ export default async function AdminLayout({ children }: { children: React.ReactN
     c("pnl.view") && { href: "/admin/finance/profit-sharing", label: "Profit Sharing" },
     (c("pnl.view") || c("expenses.record")) && { href: "/admin/finance/expenses", label: "Expenses" },
     c("pnl.view") && { href: "/admin/finance/reports", label: "Reports" },
+    c("finance.view") && { href: "/admin/finance/money", label: "Money position" },
+    c("finance.view") && { href: "/admin/finance/bank", label: "Bank & month close" },
   ].filter(Boolean) as NonNullable<NavItem["children"]>;
   const groups: NavGroup[] = GROUPS.map(([title, items]) => ({
     title,

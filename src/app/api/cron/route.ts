@@ -1,12 +1,14 @@
+import { fileTitle } from "@/lib/file-title";
 import { timingSafeEqual } from "node:crypto";
 import { NextResponse } from "next/server";
 import { audit } from "@/lib/audit";
-import { CRON_SECRET } from "@/lib/config";
+import { CRON_SECRET, SITE_URL } from "@/lib/config";
 import { db, nowIso } from "@/lib/db";
 import { daysBetween } from "@/lib/format";
 import { fetchMarketRate, proposeFx } from "@/lib/fx";
-import { alertOps, notifyClient, notifyStaff } from "@/lib/notify";
+import { alertOps, notifyClient, notifyStaff, sendEmail } from "@/lib/notify";
 import { requestApproval } from "@/lib/approvals";
+import { alertFounders, govOf } from "@/lib/governance";
 import { getConfig, syncContent } from "@/lib/settings";
 import { docChecklist, SENSITIVE_KINDS, stageByKey } from "@/lib/stages";
 import { purgeUpload } from "@/lib/storage";
@@ -82,7 +84,7 @@ export async function GET(req: Request) {
       await db.update("shipments", { id: s.id }, { port_alert_day: c.day + 1 });
       const which = (c.storageDaysLeft ?? 99) <= (c.demurrageDaysLeft ?? 99) ? "terminal storage" : "shipping-line demurrage";
       const msg = left < 0 ? `${which} has been running for ${-left} day(s)` : left === 0 ? `${which} starts today` : `${which} starts in ${left} day(s)`;
-      await notifyStaff(`Port time on ${s.ref}: ${msg}`, `${s.vehicle.year} ${s.vehicle.make} ${s.vehicle.model}, day ${c.day} at ${s.terminal ?? "terminal not set"}.`, `/admin/shipments/${s.id}`);
+      await notifyStaff(`Port time on ${s.ref}: ${msg}`, `${fileTitle(s)}, day ${c.day} at ${s.terminal ?? "terminal not set"}.`, `/admin/shipments/${s.id}`);
       await notifyClient(s.user_id, "port_warning", { ref: s.ref, detail: msg }, `/shipments/${s.id}`);
       done.push(`port ${s.ref} ${msg}`);
     }
@@ -92,11 +94,11 @@ export async function GET(req: Request) {
   await job("document reminders", async () => {
     const every = Number((await db.get("rate_settings", { key: "doc_reminder_days" }))?.value) || 2;
     for (const s of ships) {
-      const checked = stageByKey(s.service, "docs_checked");
+      const checked = stageByKey(s.service, "docs_checked", s.cargo);
       if (checked && s.current_stage >= checked.no) continue;
       if (s.last_doc_reminder_at && daysBetween(s.last_doc_reminder_at, now) < every) continue;
       const docs = await db.list("documents", { where: { shipment_id: s.id } });
-      const missing = docChecklist(s.service).filter((d) => d.required && !docs.some((x) => x.kind === d.kind && x.review_status !== "rejected"));
+      const missing = docChecklist(s.service, s.cargo).filter((d) => d.required && !docs.some((x) => x.kind === d.kind && x.review_status !== "rejected"));
       if (!missing.length) continue;
       await notifyClient(s.user_id, "docs_needed", { ref: s.ref, docs: missing.map((m) => m.label.split(". ")[0]).join(", ") }, `/shipments/${s.id}#documents`);
       await db.update("shipments", { id: s.id }, { last_doc_reminder_at: nowIso() });
@@ -120,6 +122,43 @@ export async function GET(req: Request) {
   });
 
   // 6. Tidy expired sign-ins and links.
+  // Founders' rules: emergency payments not reconciled in time, and complaints past their response time.
+  await job("emergency reconcile", async () => {
+    for (const a of await db.list("approvals", { where: { status: "approved" } })) {
+      const e = govOf(a)?.emergency;
+      if (!e || e.reconciled_at || new Date(e.reconcile_by) > now) continue;
+      await alertFounders("Emergency payment not reconciled", `${a.summary} was paid under the emergency rule and was due to be reconciled by ${e.reconcile_by.slice(0, 16).replace("T", " ")}. Check the invoice and bank line, then confirm it in Founders' controls.`, "/admin/governance");
+      done.push(`emergency overdue ${a.id}`);
+    }
+  });
+  await job("complaints", async () => {
+    const late = (await db.list("complaints")).filter((c) => c.status !== "resolved" && c.status !== "closed" && c.due_at && new Date(c.due_at) < now);
+    if (late.length) await notifyStaff(`${late.length} complaint(s) past their response time`, late.map((c) => `${c.ref}: ${c.subject}`).join("; "), "/admin/complaints", "messages.client");
+  });
+
+  // Quote reminders, only where the client ticked "remind me": after 2 days, then after 6. Never more than two.
+  await job("quote reminders", async () => {
+    const booked = new Set((await db.list("shipments")).map((x) => x.quote_id));
+    const profiles = await db.list("profiles");
+    for (const q of await db.list("quotes", { where: { followup_opt_in: true } })) {
+      const sent = q.followups_sent ?? 0;
+      const age = (now.getTime() - new Date(q.created_at).getTime()) / 86_400_000;
+      if (booked.has(q.id) || sent >= 2 || new Date(q.expires_at) < now || age < (sent === 0 ? 2 : 6)) continue;
+      const p = q.user_id ? profiles.find((x) => x.id === q.user_id) : null;
+      const to = p?.email || q.followup_email || "";
+      if (!to) continue;
+      const link = `${SITE_URL}/quote/${q.ref}`;
+      await sendEmail(
+        p?.id ?? null,
+        to,
+        `Your Clear Now Now quote ${q.ref}`,
+        `${p ? `Hello ${p.full_name.split(" ")[0]},\n\n` : ""}You asked us to remind you about your quote ${q.ref}. It is held until ${q.expires_at.slice(0, 10)}.\n\nView or book it: ${link}\n\nTo stop these reminders, open the same link and choose "Stop reminders".${sent === 1 ? " This is the last reminder." : ""}`,
+      );
+      await db.update("quotes", { id: q.id }, { followups_sent: sent + 1 });
+      done.push(`quote reminder ${q.ref}`);
+    }
+  });
+
   await job("sessions", async () => {
     for (const t of ["sessions", "auth_tokens"] as const) {
       for (const r of await db.list(t)) if (new Date(r.expires_at) < now) await db.remove(t, { id: r.id });

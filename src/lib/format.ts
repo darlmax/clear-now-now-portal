@@ -17,3 +17,4 @@ export const dateTime = (iso: string | null | undefined) =>
 export function daysBetween(a: string | Date, b: string | Date) {
   return Math.floor((new Date(b).getTime() - new Date(a).getTime()) / 86_400_000);
 }
+export const nowMs = () => Date.now();

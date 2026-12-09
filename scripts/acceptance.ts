@@ -5,7 +5,7 @@ import os from "node:os";
 import path from "node:path";
 
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), "cnn-accept-"));
-Object.assign(process.env, { STORAGE_DIR: dir, SEED_DEMO_DATA: "yes", DB_NAME: "", DB_USER: "", PAYSTACK_SECRET_KEY: "sk_test_x", FILE_ENCRYPTION_KEY: "11".repeat(32), APP_ENV: "staging" });
+Object.assign(process.env, { STORAGE_DIR: dir, SEED_DEMO_DATA: "yes", DB_NAME: "", DB_USER: "", PAYSTACK_SECRET_KEY: "sk_test_x", FILE_ENCRYPTION_KEY: "11".repeat(32), APP_ENV: "staging", ADMIN_EMAIL: "boss@clearnownow.test", ADMIN_PASSWORD: "" });
 
 let failed = 0;
 const check = (name: string, cond: boolean, detail = "") => {
@@ -180,6 +180,76 @@ async function main() {
   const pp = pnl.periods("last_month", undefined, undefined, new Date(2026, 0, 15));
   check("p&l: last month in January is December of the year before", pp.cur.from === "2025-12-01" && pp.cur.to === "2025-12-31" && pp.prev.from === "2025-11-01");
   check("roles: finance sees P&L and records costs, only the owner sets the profit share", can("finance", "pnl.view") && can("finance", "expenses.record") && !can("finance", "profitshare.manage") && can("owner", "profitshare.manage") && !can("support", "pnl.view"));
+
+  // ---------- Founders' Agreement: dual control ----------
+  const { setConfig: setCfg } = await import("../src/lib/settings");
+  const govm = await import("../src/lib/governance");
+  const { requestProtected, ownerGuard } = await import("../src/lib/protected");
+  const { nowIso: now0, uid: uid0 } = await import("../src/lib/db");
+  await db.insert("profiles", { ...owner, id: "user-f2", email: "f2@clearnownow.test", full_name: "Second Founder" });
+  const f2 = await P("user-f2");
+  await setCfg("governance", { ...(await govm.getGovernance()), finance_officer_id: ops.id }, owner.id);
+  check("founders: two founders on the system", (await govm.founders()).length === 2);
+  const mkExp = async (by: typeof owner, amount: number, category: string, day = "2026-11-10") => {
+    const id = uid0();
+    await db.insert("expenses", { id, kind: "expense", spent_on: day, category, description: "test", amount_ngn: amount, reference: "", receipt_path: null, status: "active", void_reason: null, voided_by: null, voided_at: null, created_by: by.id, created_at: now0(), shipment_id: null, approval: "pending", approved_by: null });
+    const ap = await requestApproval(by, { kind: "expense", summary: `Cost ${amount}`, payload: { expense_id: id, spent_on: day }, amount, reason: "test", category, evidence: "receipt.pdf" });
+    return { id, ap };
+  };
+  const small = await mkExp(owner, 50_000, "Office supplies");
+  check("founders: either founder approves a budgeted cost up to ₦100,000", small.ap.status === "approved" && (await db.get("expenses", { id: small.id }))?.approval === "approved");
+  const big = await mkExp(owner, 150_000, "Office rent");
+  check("founders: above ₦100,000 waits for the other founder", big.ap.status === "pending");
+  check("founders: a founder can't approve their own request twice", !!(await decideApproval(owner, big.ap.id, true, "")).error);
+  check("founders: finance (not a founder) can't approve it", !!(await decideApproval(finance, big.ap.id, true, "")).error);
+  const bigOk = await decideApproval(f2, big.ap.id, true, "ok");
+  check("founders: second founder's signature applies it", !bigOk.error && (await db.get("expenses", { id: big.id }))?.approval === "approved", JSON.stringify(bigOk));
+  await mkExp(owner, 40_000, "Fuel", "2026-11-12");
+  await mkExp(owner, 40_000, "Fuel", "2026-11-13");
+  const split3 = await mkExp(owner, 40_000, "Fuel", "2026-11-14");
+  check("founders: split payments that together pass the limit need both", split3.ap.status === "pending" && !!govm.govOf(split3.ap)?.flags?.some((f) => /split/i.test(f)));
+  const pay = await mkExp(f2, 60_000, "Founders' salaries");
+  check("founders: founders' pay always needs both, even if small", pay.ap.status === "pending");
+  check("founders: finance officer can never co-sign founders' pay", !!(await decideApproval(ops, pay.ap.id, true, "")).error);
+
+  // Emergency rule: one founder + finance officer, within the cap, with evidence, alerts both.
+  const em = await requestApproval(finance, { kind: "refund", summary: "Urgent refund", payload: { refund_id: "none" }, amount: 200_000, reason: "Client stranded", evidence: "inv.pdf" });
+  check("emergency: officer can't sign before a founder", !!(await decideApproval(ops, em.id, true, "")).error);
+  await decideApproval(owner, em.id, true, "");
+  check("emergency: one founder alone is not enough", (await db.get("approvals", { id: em.id }))?.status === "pending");
+  const emR = await decideApproval(ops, em.id, true, "Founder 2 travelling");
+  const emRow = (await db.get("approvals", { id: em.id }))!;
+  check("emergency: founder + finance officer completes it, with a 48h reconcile deadline", (emR.ok ?? "").includes("emergency") || (!!govm.govOf(emRow)?.emergency && emRow.status !== "pending"), JSON.stringify(emR));
+  const cap = await requestApproval(finance, { kind: "supplier_payment", summary: "Big supplier", payload: {}, amount: 600_000, reason: "Port", evidence: "inv.pdf" });
+  await decideApproval(owner, cap.id, true, "");
+  check("emergency: above the ₦500,000 cap the officer can't co-sign", !!(await decideApproval(ops, cap.id, true, "")).error);
+  const noEv = await requestApproval(finance, { kind: "supplier_payment", summary: "No evidence", payload: {}, amount: 90_000, reason: "Port" });
+  await decideApproval(owner, noEv.id, true, "");
+  check("emergency: needs the invoice and evidence attached", !!(await decideApproval(ops, noEv.id, true, "")).error);
+
+  // Protected changes: neither founder alone.
+  const before = (await P(ops.id)).role;
+  const pr = await requestProtected(owner, { action: "role_set", user_id: ops.id, role: "support" }, "Make ops support", "test");
+  check("protected: a role change by one founder waits for the other", !!pr.ok && (await P(ops.id)).role === before);
+  const prAp = (await db.list("approvals")).find((a) => a.kind === "protected" && a.status === "pending")!;
+  await decideApproval(f2, prAp.id, true, "agreed");
+  check("protected: applies once both founders agree", (await P(ops.id)).role === "support");
+  check("protected: the superadmin can't be demoted or switched off", !!ownerGuard(f2, { id: "sa", role: "owner", email: "boss@clearnownow.test" }, "support") && !!ownerGuard(f2, { id: "sa", role: "owner", email: "boss@clearnownow.test" }, undefined, { deactivate: true }));
+  check("protected: staff can't propose changes to a founder account", !!ownerGuard(finance, f2, "support"));
+
+  // Distributions can't use client money.
+  await db.insert("distributions", { id: "dist-x", period_from: "2026-10", period_to: "2026-10", total_ngn: 999_000_000, lines: [{ name: "A", pct: 100, amount: 999_000_000 }], status: "pending", approval_id: null, created_by: owner.id, paid_at: null, paid_ref: null, created_at: now0() });
+  await requestProtected(owner, { action: "distribution", distribution_id: "dist-x" }, "Payout", "test");
+  const dAp = (await db.list("approvals")).find((a) => a.kind === "protected" && a.status === "pending" && (a.payload as { distribution_id?: string }).distribution_id === "dist-x")!;
+  const dR = await decideApproval(f2, dAp.id, true, "ok");
+  check("distribution: blocked when it would use client money or unpaid obligations", !!dR.error && (await db.get("distributions", { id: "dist-x" }))?.status === "pending", JSON.stringify(dR));
+  let delErr = false;
+  try {
+    await db.remove("bank_lines", { id: "x" });
+  } catch {
+    delErr = true;
+  }
+  check("records: financial records can't be deleted", delErr);
 
   fs.rmSync(dir, { recursive: true, force: true });
   console.log(failed ? `\n${failed} check(s) failed` : "\nAll acceptance checks passed");

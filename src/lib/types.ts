@@ -15,6 +15,8 @@ export type Profile = {
   /** Staff access can be switched off without deleting history. */
   active: boolean;
   email_verified_at: string | null;
+  /** Where they heard about us, from sign-up. */
+  source?: string;
   created_at: string;
 };
 
@@ -122,6 +124,15 @@ export type Quote = {
   warnings: string[] | null;
   review: string[] | null;
   rate_version: string;
+  /** The client ticked "remind me about this quote". */
+  followup_opt_in?: boolean;
+  followups_sent?: number;
+  /** Email for the reminders when the quote was saved without an account. */
+  followup_email?: string;
+  /** Where the client heard about us (marketing attribution). */
+  source?: string;
+  /** Container quotes: priced by hand from a cargo enquiry. */
+  cargo_enquiry_id?: string | null;
   created_at: string;
   expires_at: string;
 };
@@ -177,8 +188,38 @@ export type Shipment = {
   delay_party: string | null;
   revised_eta: string | null;
   last_doc_reminder_at: string | null;
+  /** Container and general cargo files: what is in the box. Null for vehicle files. */
+  cargo?: CargoDetails | null;
+  /** Proof of delivery: one-time code sent to the receiver, then the receiver's signature and a photo. */
+  pod?: ProofOfDelivery | null;
   created_at: string;
   updated_at: string;
+};
+
+export type CargoDetails = {
+  container: "20ft" | "40ft" | "shared";
+  commodity: string;
+  hs_code: string;
+  weight_kg: number;
+  volume_cbm: number;
+  value_usd: number;
+  origin: string;
+  permits: string;
+  container_no: string;
+  seal_no: string;
+  enquiry_ref: string;
+};
+export type ProofOfDelivery = {
+  otp_hash: string | null;
+  otp_expires_at: string | null;
+  otp_sent_at: string | null;
+  otp_tries: number;
+  verified_at: string | null;
+  receiver: string;
+  signature_path: string | null;
+  photo_path: string | null;
+  note: string;
+  by: string | null;
 };
 
 export type FirmStatus = "none" | "awaiting_client" | "accepted" | "declined";
@@ -376,7 +417,7 @@ export type AuditEntry = {
   created_at: string;
 };
 
-export type ApprovalKind = "rate_change" | "manual_payment" | "refund" | "supplier_payment" | "extra_bill" | "actual_cost" | "fx_rate";
+export type ApprovalKind = "rate_change" | "manual_payment" | "refund" | "supplier_payment" | "extra_bill" | "actual_cost" | "fx_rate" | "protected" | "expense" | "cargo_quote";
 /** Maker-checker: one person asks, a different authorised person approves. */
 export type Approval = {
   id: string;
@@ -426,6 +467,91 @@ export type Expense = {
   voided_at: string | null;
   created_by: string | null;
   created_at: string;
+  /** A cost carried for one client file (for that file's margin). */
+  shipment_id?: string | null;
+  /** Expenses above the spending limit wait for a second person's approval. */
+  approval?: "approved" | "pending" | "rejected";
+  approved_by?: string | null;
+};
+
+/** Money the business owes that is not a supplier cost on a file: tax, bills received but not paid, chargebacks. */
+export type Liability = {
+  id: string;
+  kind: "tax" | "accrued" | "chargeback" | "other";
+  description: string;
+  amount_ngn: number;
+  due_on: string | null;
+  shipment_id: string | null;
+  payment_id: string | null;
+  status: "open" | "paid" | "void";
+  paid_at: string | null;
+  paid_ref: string | null;
+  created_by: string | null;
+  created_at: string;
+};
+
+/** A line from the bank or Paystack statement, matched by hand to what the portal recorded. */
+export type BankLine = {
+  id: string;
+  account: string;
+  date: string;
+  description: string;
+  reference: string;
+  /** Money in is positive, money out negative. */
+  amount_ngn: number;
+  matched_kind: "payment" | "refund" | "supplier" | "expense" | "distribution" | "liability" | "other" | null;
+  matched_id: string | null;
+  match_note: string;
+  matched_by: string | null;
+  matched_at: string | null;
+  created_by: string | null;
+  created_at: string;
+};
+
+/** An accounting month (id "YYYY-MM"). Closed months can't be changed. */
+export type Period = {
+  id: string;
+  status: "open" | "closed";
+  closed_by: string | null;
+  closed_name: string;
+  closed_at: string | null;
+  summary: Record<string, unknown> | null;
+};
+
+/** A payout of partners' profit shares, approved by both founders and the finance officer. */
+export type Distribution = {
+  id: string;
+  period_from: string;
+  period_to: string;
+  total_ngn: number;
+  lines: { name: string; pct: number; amount: number }[];
+  status: "pending" | "approved" | "paid" | "rejected";
+  approval_id: string | null;
+  paid_ref: string | null;
+  paid_at: string | null;
+  created_by: string | null;
+  created_at: string;
+};
+
+/** A complaint or dispute ticket, from a client file or the complaints page. */
+export type Complaint = {
+  id: string;
+  ref: string;
+  user_id: string | null;
+  shipment_id: string | null;
+  name: string;
+  email: string;
+  phone: string;
+  category: string;
+  subject: string;
+  status: "open" | "in_progress" | "resolved" | "closed";
+  priority: "normal" | "high";
+  owner_id: string | null;
+  thread: { at: string; by: string; staff: boolean; text: string }[];
+  due_at: string;
+  resolved_at: string | null;
+  created_at: string;
+  updated_at: string;
 };
 
 /** Every payment-provider event we receive, so duplicates are recognised and reconciliation has a trail. */
@@ -462,6 +588,9 @@ export type CargoEnquiry = {
   status: "new" | "reviewing" | "quoted" | "closed";
   staff_note: string;
   quoted_ngn: number | null;
+  /** The priced quote staff built for this enquiry (approved by a second person before the client sees it). */
+  quote_id?: string | null;
+  shipment_id?: string | null;
   created_at: string;
   updated_at: string;
 };
@@ -506,5 +635,10 @@ export type Tables = {
   app_config: AppConfig;
   cargo_enquiries: CargoEnquiry;
   expenses: Expense;
+  liabilities: Liability;
+  bank_lines: BankLine;
+  periods: Period;
+  distributions: Distribution;
+  complaints: Complaint;
 };
 export type TableName = keyof Tables;

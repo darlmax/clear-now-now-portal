@@ -2,6 +2,9 @@ import { resendVerifyAction } from "@/app/actions/auth";
 import { PasswordForm, ProfileForm } from "@/components/AuthForms";
 import { requireUser } from "@/lib/auth";
 import { isStaff, ROLE_LABEL } from "@/lib/roles";
+import Link from "next/link";
+import { disableMyMfaAction } from "@/app/actions/users";
+import { ActionForm } from "@/components/AdminControls";
 
 export const metadata = { title: "My account" };
 
@@ -31,6 +34,26 @@ export default async function AccountPage({ searchParams }: { searchParams: Prom
           <h2 className="mb-4 text-lg font-extrabold">Password</h2>
           <PasswordForm />
         </section>
+        {!isStaff(user.role) && (
+          <section className="card p-6 md:col-span-2">
+            <h2 className="text-lg font-extrabold">Sign-in codes (optional)</h2>
+            {user.mfa_enabled ? (
+              <>
+                <p className="mt-1 text-sm text-ink-2">On. After your password you enter a code from your authenticator app. To turn it off, enter a current code.</p>
+                <ActionForm action={disableMyMfaAction} submit="Turn off sign-in codes" btn="btn-ghost !py-2" className="mt-3 max-w-sm">
+                  <input name="code" className="input" inputMode="numeric" autoComplete="one-time-code" placeholder="6-digit code" />
+                </ActionForm>
+              </>
+            ) : (
+              <>
+                <p className="mt-1 text-sm text-ink-2">Off. For extra protection, ask for a code from an authenticator app on your phone each time you sign in.</p>
+                <Link href="/mfa/setup?next=/account" className="btn-navy mt-3 inline-flex !py-2">
+                  Turn on sign-in codes
+                </Link>
+              </>
+            )}
+          </section>
+        )}
       </div>
     </div>
   );

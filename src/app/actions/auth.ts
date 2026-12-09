@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { changePassword, createResetLink, createVerifyLink, requireUser, resetPassword, signIn, signOut, signUp } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { sendEmail } from "@/lib/notify";
+import { cleanSource } from "@/lib/sources";
 
 export type FormState = { error?: string; ok?: string } | undefined;
 
@@ -18,7 +19,7 @@ export async function loginAction(_: FormState, fd: FormData): Promise<FormState
   if (r.error) return { error: r.error };
   const next = safeNext(fd.get("next"));
   // Staff go through their authenticator code (or set it up) before anything else.
-  if (r.mfa) redirect(`/mfa?next=${encodeURIComponent(next === "/dashboard" ? "/admin" : next)}`);
+  if (r.mfa) redirect(`/mfa?next=${encodeURIComponent(r.staff && next === "/dashboard" ? "/admin" : next)}`);
   redirect(next);
 }
 
@@ -44,7 +45,11 @@ export async function signupAction(_: FormState, fd: FormData): Promise<FormStat
   const email = String(fd.get("email") ?? "");
   const r = await signUp({ email, password: String(fd.get("password") ?? ""), full_name, phone, account_type, whatsapp_opt_in: fd.get("whatsapp") === "on" });
   if (r.error) return { error: r.error };
-  if (r.userId) await sendVerifyEmail(r.userId, email.trim().toLowerCase(), full_name);
+  if (r.userId) {
+    const source = cleanSource(fd.get("source"));
+    if (source) await db.update("profiles", { id: r.userId }, { source });
+    await sendVerifyEmail(r.userId, email.trim().toLowerCase(), full_name);
+  }
   redirect(safeNext(fd.get("next")));
 }
 

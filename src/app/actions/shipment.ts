@@ -23,7 +23,7 @@ export async function uploadDocAction(_: R, fd: FormData): Promise<R> {
   if (isStaff(user.role) && !can(user.role, "docs.sensitive")) return { error: "Your role can't upload client documents." };
   const file = fd.get("file");
   if (!(file instanceof File) || !file.size) return { error: "Choose a file to upload." };
-  const allowed = new Set([...docChecklist(s.service).map((d) => d.kind), "other"]);
+  const allowed = new Set([...docChecklist(s.service, s.cargo).map((d) => d.kind), "other"]);
   const kind = allowed.has(String(fd.get("kind"))) ? String(fd.get("kind")) : "other";
   try {
     const saved = await saveUpload(s.id, file);
@@ -54,7 +54,7 @@ export async function reviewDocAction(_: R, fd: FormData): Promise<R> {
   await db.update("documents", { id: doc.id }, after);
   await audit(user, `document.${decision}`, "document", doc.path, { shipmentId: s.id, before: { review_status: doc.review_status }, after: { ...after, kind: doc.kind, name: doc.name } });
   if (decision === "rejected") {
-    const label = docChecklist(s.service).find((d) => d.kind === doc.kind)?.label.split(" (")[0].split(".")[0] ?? "document";
+    const label = docChecklist(s.service, s.cargo).find((d) => d.kind === doc.kind)?.label.split(" (")[0].split(".")[0] ?? "document";
     await notifyClient(s.user_id, "doc_rejected", { ref: s.ref, doc: label.toLowerCase(), reason: reason.endsWith(".") ? reason : `${reason}.` }, `/shipments/${s.id}#documents`);
   }
   await touchShipment(s.id);

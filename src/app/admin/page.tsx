@@ -11,8 +11,16 @@ import { dateTime, ngn, ngnShort } from "@/lib/format";
 import { can } from "@/lib/roles";
 import { periods, profitAndLoss } from "@/lib/pnl";
 import { getConfig } from "@/lib/settings";
-import { ALL_SERVICES, SERVICE_LABEL, stageByKey, stageTitle } from "@/lib/stages";
+import {
+  ALL_SERVICES,
+  SERVICE_LABEL,
+  stageByKey,
+  stageTitle,
+} from "@/lib/stages";
 import type { Shipment } from "@/lib/types";
+import { RouteMap } from "@/components/RouteMap";
+import { BASE_PATH } from "@/lib/links";
+import { PHASE_LABEL, phaseOf, routePosition } from "@/lib/phase";
 import { clockLevel, portClock } from "@/lib/workflow";
 
 export const metadata = { title: "Staff · Dashboard" };
@@ -36,24 +44,61 @@ const TONE: Record<Tone, string> = {
   danger: "bg-danger/10 text-danger",
 };
 
-function Kpi({ href, icon, tone, label, value, sub, className = "" }: { href: string; icon: IconName; tone: Tone; label: string; value: string; sub: string; className?: string }) {
+function Kpi({
+  href,
+  icon,
+  tone,
+  label,
+  value,
+  sub,
+  className = "",
+}: {
+  href: string;
+  icon: IconName;
+  tone: Tone;
+  label: string;
+  value: string;
+  sub: string;
+  className?: string;
+}) {
   return (
-    <Link href={href} className={`${className} group rounded-2xl border border-line bg-white p-4 shadow-sm transition hover:-translate-y-0.5 hover:shadow-md sm:p-5`}>
+    <Link
+      href={href}
+      className={`${className} group rounded-2xl border border-line bg-white p-4 shadow-sm transition hover:-translate-y-0.5 hover:shadow-md sm:p-5`}
+    >
       <div className="flex items-start justify-between gap-2">
-        <p className="text-xs font-extrabold tracking-wider text-ink-2 uppercase">{label}</p>
-        <span className={`grid size-9 place-items-center rounded-xl ${TONE[tone]}`}>
+        <p className="text-xs font-extrabold tracking-wider text-ink-2 uppercase">
+          {label}
+        </p>
+        <span
+          className={`grid size-9 place-items-center rounded-xl ${TONE[tone]}`}
+        >
           <Icon name={icon} className="size-5" />
         </span>
       </div>
-      <p className="mt-2 text-2xl font-extrabold text-navy tabular-nums sm:text-3xl">{value}</p>
+      <p className="mt-2 text-2xl font-extrabold text-navy tabular-nums sm:text-3xl">
+        {value}
+      </p>
       <p className="mt-1 text-xs text-ink-2">{sub}</p>
     </Link>
   );
 }
 
-function Panel({ title, action, children, className = "" }: { title: string; action?: React.ReactNode; children: React.ReactNode; className?: string }) {
+function Panel({
+  title,
+  action,
+  children,
+  className = "",
+}: {
+  title: string;
+  action?: React.ReactNode;
+  children: React.ReactNode;
+  className?: string;
+}) {
   return (
-    <section className={`rounded-2xl border border-line bg-white p-5 shadow-sm ${className}`}>
+    <section
+      className={`rounded-2xl border border-line bg-white p-5 shadow-sm ${className}`}
+    >
       <div className="mb-4 flex items-center justify-between gap-3">
         <h2 className="font-extrabold text-navy">{title}</h2>
         {action}
@@ -64,13 +109,30 @@ function Panel({ title, action, children, className = "" }: { title: string; act
 }
 
 /** Monthly columns, one series. Hover a column for its exact figure; the latest month is labelled. */
-function Columns({ data, fmt, color, label }: { data: { label: string; v: number }[]; fmt: (n: number) => string; color: string; label: string }) {
+function Columns({
+  data,
+  fmt,
+  color,
+  label,
+}: {
+  data: { label: string; v: number }[];
+  fmt: (n: number) => string;
+  color: string;
+  label: string;
+}) {
   const max = Math.max(1, ...data.map((d) => d.v));
   return (
     <div>
-      <div className="flex h-44 items-end gap-2 border-b border-line" role="img" aria-label={`${label}: ${data.map((d) => `${d.label} ${fmt(d.v)}`).join(", ")}`}>
+      <div
+        className="flex h-44 items-end gap-2 border-b border-line"
+        role="img"
+        aria-label={`${label}: ${data.map((d) => `${d.label} ${fmt(d.v)}`).join(", ")}`}
+      >
         {data.map((d, i) => (
-          <div key={d.label} className="group relative flex h-full flex-1 flex-col items-center justify-end">
+          <div
+            key={d.label}
+            className="group relative flex h-full flex-1 flex-col items-center justify-end"
+          >
             <span
               className={`pointer-events-none absolute -top-1 z-10 rounded-md bg-navy px-1.5 py-0.5 text-[11px] font-bold whitespace-nowrap text-white ${i === data.length - 1 ? "" : "opacity-0 group-hover:opacity-100"}`}
             >
@@ -78,7 +140,12 @@ function Columns({ data, fmt, color, label }: { data: { label: string; v: number
             </span>
             <div
               className="cnn-grow w-full max-w-10 rounded-t-[4px] transition group-hover:brightness-110"
-              style={{ height: `${(d.v / max) * 78}%`, minHeight: d.v > 0 ? 3 : 0, background: color, animationDelay: `${i * 60}ms` }}
+              style={{
+                height: `${(d.v / max) * 78}%`,
+                minHeight: d.v > 0 ? 3 : 0,
+                background: color,
+                animationDelay: `${i * 60}ms`,
+              }}
             />
           </div>
         ))}
@@ -94,9 +161,18 @@ function Columns({ data, fmt, color, label }: { data: { label: string; v: number
   );
 }
 
-function Bars({ rows, color, empty }: { rows: { label: string; n: number; href?: string }[]; color: string; empty: string }) {
+function Bars({
+  rows,
+  color,
+  empty,
+}: {
+  rows: { label: string; n: number; href?: string }[];
+  color: string;
+  empty: string;
+}) {
   const max = Math.max(1, ...rows.map((r) => r.n));
-  if (!rows.some((r) => r.n > 0)) return <p className="py-6 text-center text-sm text-ink-2">{empty}</p>;
+  if (!rows.some((r) => r.n > 0))
+    return <p className="py-6 text-center text-sm text-ink-2">{empty}</p>;
   return (
     <ul className="flex flex-col gap-2.5 text-sm">
       {rows.map((r) => (
@@ -106,7 +182,10 @@ function Bars({ rows, color, empty }: { rows: { label: string; n: number; href?:
             <span className="font-extrabold tabular-nums">{r.n}</span>
           </div>
           <div className="mt-1 h-2 rounded-full bg-mist">
-            <div className="h-2 rounded-full" style={{ width: `${(r.n / max) * 100}%`, background: color }} />
+            <div
+              className="h-2 rounded-full"
+              style={{ width: `${(r.n / max) * 100}%`, background: color }}
+            />
           </div>
         </li>
       ))}
@@ -114,25 +193,53 @@ function Bars({ rows, color, empty }: { rows: { label: string; n: number; href?:
   );
 }
 
-function Attention({ items, narrow = false }: { items: { label: string; n: number; sub: string; href: string; tone: "danger" | "amber" }[]; narrow?: boolean }) {
+function Attention({
+  items,
+  narrow = false,
+}: {
+  items: {
+    label: string;
+    n: number;
+    sub: string;
+    href: string;
+    tone: "danger" | "amber";
+  }[];
+  narrow?: boolean;
+}) {
   const total = items.reduce((t, i) => t + i.n, 0);
   return (
-    <section className={`${narrow ? "h-full" : "mt-5"} rounded-2xl border border-line bg-white p-4 shadow-sm sm:p-5`}>
+    <section
+      className={`${narrow ? "h-full" : "mt-5"} rounded-2xl border border-line bg-white p-4 shadow-sm sm:p-5`}
+    >
       <div className="flex items-center gap-2">
         <span className="relative flex size-2.5">
-          {total > 0 && <span className="cnn-ping absolute inline-flex size-full rounded-full bg-danger" />}
-          <span className={`relative inline-flex size-2.5 rounded-full ${total > 0 ? "bg-danger" : "bg-green"}`} />
+          {total > 0 && (
+            <span className="cnn-ping absolute inline-flex size-full rounded-full bg-danger" />
+          )}
+          <span
+            className={`relative inline-flex size-2.5 rounded-full ${total > 0 ? "bg-danger" : "bg-green"}`}
+          />
         </span>
-        <h2 className="font-extrabold text-navy">{total > 0 ? "Needs attention now" : "All clear: nothing needs attention right now"}</h2>
+        <h2 className="font-extrabold text-navy">
+          {total > 0
+            ? "Needs attention now"
+            : "All clear: nothing needs attention right now"}
+        </h2>
       </div>
-      <div className={`mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3 ${narrow ? "xl:grid-cols-5" : "lg:grid-cols-5"}`}>
+      <div
+        className={`mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3 ${narrow ? "xl:grid-cols-5" : "lg:grid-cols-5"}`}
+      >
         {items.map((i) => (
           <Link
             key={i.label}
             href={i.href}
             className={`rounded-xl border p-3 transition hover:-translate-y-0.5 hover:shadow-md ${i.n === 0 ? "border-line bg-mist/60" : i.tone === "danger" ? "border-danger/30 bg-danger/5" : "border-amber/50 bg-amber/10"}`}
           >
-            <p className={`text-2xl font-extrabold tabular-nums ${i.n === 0 ? "text-ink-2" : i.tone === "danger" ? "text-danger" : "text-[#8a5a00]"}`}>{i.n}</p>
+            <p
+              className={`text-2xl font-extrabold tabular-nums ${i.n === 0 ? "text-ink-2" : i.tone === "danger" ? "text-danger" : "text-[#8a5a00]"}`}
+            >
+              {i.n}
+            </p>
             <p className="text-sm font-bold text-navy">{i.label}</p>
             <p className="text-xs text-ink-2">{i.n === 0 ? "None" : i.sub}</p>
           </Link>
@@ -142,16 +249,33 @@ function Attention({ items, narrow = false }: { items: { label: string; n: numbe
   );
 }
 
-export default async function Overview({ searchParams }: { searchParams: Promise<{ denied?: string; days?: string; service?: string }> }) {
+export default async function Overview({
+  searchParams,
+}: {
+  searchParams: Promise<{ denied?: string; days?: string; service?: string }>;
+}) {
   const sp = await searchParams;
   const { denied } = sp;
   const me = await requireStaff();
   const seeFiles = can(me.role, "shipments.view");
-  const seeMoney = can(me.role, "analytics.view") || can(me.role, "finance.view");
+  const seeMoney =
+    can(me.role, "analytics.view") || can(me.role, "finance.view");
   const first = me.full_name.split(" ")[0];
-  const hour = Number(new Date().toLocaleString("en-GB", { hour: "numeric", hour12: false, timeZone: "Africa/Lagos" }));
-  const hello = hour < 12 ? "Good morning" : hour < 17 ? "Good afternoon" : "Good evening";
-  const today = new Date().toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", timeZone: "Africa/Lagos" });
+  const hour = Number(
+    new Date().toLocaleString("en-GB", {
+      hour: "numeric",
+      hour12: false,
+      timeZone: "Africa/Lagos",
+    }),
+  );
+  const hello =
+    hour < 12 ? "Good morning" : hour < 17 ? "Good afternoon" : "Good evening";
+  const today = new Date().toLocaleDateString("en-GB", {
+    weekday: "long",
+    day: "numeric",
+    month: "long",
+    timeZone: "Africa/Lagos",
+  });
 
   const head = (
     <div className="flex flex-wrap items-end justify-between gap-3">
@@ -175,7 +299,8 @@ export default async function Overview({ searchParams }: { searchParams: Promise
   );
 
   const seeBiz = can(me.role, "analytics.view");
-  if (!seeFiles && !seeBiz) redirect(FALLBACK.find(([, p]) => can(me.role, p))?.[0] ?? "/account");
+  if (!seeFiles && !seeBiz)
+    redirect(FALLBACK.find(([, p]) => can(me.role, p))?.[0] ?? "/account");
   if (!seeFiles)
     return (
       <div className="mx-auto max-w-7xl px-4 py-6 sm:px-6">
@@ -195,17 +320,23 @@ export default async function Overview({ searchParams }: { searchParams: Promise
     db.list("stage_events", { order: ["created_at", "desc"], limit: 6 }),
     getConfig("port_times"),
   ]);
-  const open = ships.filter((s) => s.status === "active" || s.status === "issue");
+  const open = ships.filter(
+    (s) => s.status === "active" || s.status === "issue",
+  );
   const byId = new Map(ships.map((s) => [s.id, s]));
   const inPort = (s: Shipment) => {
-    const arr = stageByKey(s.service, "arrived");
+    const arr = stageByKey(s.service, "arrived", s.cargo);
     return !!arr && s.current_stage >= arr.no;
   };
   const portFiles = open.filter(inPort);
-  const clocks = open.map((s) => ({ s, c: portClock(s, pt, now) })).filter((x) => x.c);
+  const clocks = open
+    .map((s) => ({ s, c: portClock(s, pt, now) }))
+    .filter((x) => x.c);
   const late = clocks.filter((x) => clockLevel(x.c) === "late");
   const soon = clocks.filter((x) => clockLevel(x.c) === "soon");
-  const overdue = payments.filter((p) => p.due_at && p.due_at < now.toISOString());
+  const overdue = payments.filter(
+    (p) => p.due_at && p.due_at < now.toISOString(),
+  );
   const dueTotal = payments.reduce((t, p) => t + p.amount_ngn, 0);
   const mine = approvals.filter((x) => x.requested_by !== me.id);
   const thisMonth = a.trend[a.trend.length - 1];
@@ -241,24 +372,53 @@ export default async function Overview({ searchParams }: { searchParams: Promise
     })),
     ...open
       .filter((s) => s.review_status === "pending")
-      .map((s) => ({ tone: "sea" as Tone, icon: "audit" as IconName, text: `${s.ref}: quote waiting for manual review`, href: `/admin/shipments/${s.id}` })),
+      .map((s) => ({
+        tone: "sea" as Tone,
+        icon: "audit" as IconName,
+        text: `${s.ref}: quote waiting for manual review`,
+        href: `/admin/shipments/${s.id}`,
+      })),
     ...(mine.length
-      ? [{ tone: "sea" as Tone, icon: "approvals" as IconName, text: `${mine.length} request${mine.length > 1 ? "s" : ""} waiting for your approval`, href: "/admin/approvals" }]
+      ? [
+          {
+            tone: "sea" as Tone,
+            icon: "approvals" as IconName,
+            text: `${mine.length} request${mine.length > 1 ? "s" : ""} waiting for your approval`,
+            href: "/admin/approvals",
+          },
+        ]
       : []),
   ].slice(0, 8);
 
-  const serviceRows = ALL_SERVICES.map((s) => ({ label: SERVICE_LABEL[s], n: open.filter((x) => x.service === s).length })).filter((r) => r.n > 0);
-  const change = lastMonth && lastMonth.feeEarned > 0 ? Math.round(((thisMonth.feeEarned - lastMonth.feeEarned) / lastMonth.feeEarned) * 100) : null;
+  const serviceRows = ALL_SERVICES.map((s) => ({
+    label: SERVICE_LABEL[s],
+    n: open.filter((x) => x.service === s).length,
+  })).filter((r) => r.n > 0);
+  const change =
+    lastMonth && lastMonth.feeEarned > 0
+      ? Math.round(
+          ((thisMonth.feeEarned - lastMonth.feeEarned) / lastMonth.feeEarned) *
+            100,
+        )
+      : null;
 
   const strip = (narrow = false) => (
     <Attention
       narrow={narrow}
       items={[
-        { label: "Approvals waiting", n: mine.length, sub: "Maker-checker requests for you", href: "/admin/approvals", tone: "amber" },
+        {
+          label: "Approvals waiting",
+          n: mine.length,
+          sub: "Maker-checker requests for you",
+          href: "/admin/approvals",
+          tone: "amber",
+        },
         {
           label: "Overdue payments",
           n: overdue.length,
-          sub: seeMoney ? ngnShort(overdue.reduce((t, p) => t + p.amount_ngn, 0)) + " owed" : "Clients to chase",
+          sub: seeMoney
+            ? ngnShort(overdue.reduce((t, p) => t + p.amount_ngn, 0)) + " owed"
+            : "Clients to chase",
           href: "/admin/files?f=due",
           tone: "danger",
         },
@@ -271,14 +431,18 @@ export default async function Overview({ searchParams }: { searchParams: Promise
         },
         {
           label: "Issues or delays",
-          n: open.filter((s) => s.status === "issue" || !!s.delay_reason).length,
+          n: open.filter((s) => s.status === "issue" || !!s.delay_reason)
+            .length,
           sub: "Files flagged by the team",
           href: "/admin/files?f=issue",
           tone: "danger",
         },
         {
           label: "Manual reviews",
-          n: ships.filter((s) => s.review_status === "pending" || s.review_status === "rejected").length,
+          n: ships.filter(
+            (s) =>
+              s.review_status === "pending" || s.review_status === "rejected",
+          ).length,
           sub: "Quotes to check",
           href: "/admin/files?f=review",
           tone: "amber",
@@ -297,13 +461,23 @@ export default async function Overview({ searchParams }: { searchParams: Promise
       profitAndLoss([months.cur, months.prev]),
     ]);
     const [feeNow, feePrev] = pnl.statements.map((x) => x.fees);
-    const feeChange = feePrev ? Math.round(((feeNow - feePrev) / feePrev) * 100) : null;
+    const feeChange = feePrev
+      ? Math.round(((feeNow - feePrev) / feePrev) * 100)
+      : null;
     const n = Number(days) || 0;
-    const period = n === 365 ? "Last 12 months" : n ? `Last ${n} days` : "All time";
-    const since = n ? new Date(now.getTime() - n * 86_400_000).toISOString().slice(0, 10) : "";
+    const period =
+      n === 365 ? "Last 12 months" : n ? `Last ${n} days` : "All time";
+    const since = n
+      ? new Date(now.getTime() - n * 86_400_000).toISOString().slice(0, 10)
+      : "";
     const groups = groupCategories(ps.categories);
-    const spent = expenses.filter((e) => e.kind === "expense" && e.spent_on >= since);
-    const byGroup = new Map<string, { group: string; index: number; amount: number }>();
+    const spent = expenses.filter(
+      (e) => e.kind === "expense" && e.spent_on >= since,
+    );
+    const byGroup = new Map<
+      string,
+      { group: string; index: number; amount: number }
+    >();
     for (const e of spent) {
       const gi = groups.findIndex((g) => g.items.includes(e.category));
       const name = gi >= 0 ? groups[gi].group || "Other" : "Other";
@@ -312,11 +486,15 @@ export default async function Overview({ searchParams }: { searchParams: Promise
       byGroup.set(name, cur);
     }
     const spentTotal = spent.reduce((t, e) => t + Number(e.amount_ngn), 0);
-    const seeSpend = can(me.role, "pnl.view") || can(me.role, "expenses.record");
+    const seeSpend =
+      can(me.role, "pnl.view") || can(me.role, "expenses.record");
     return (
       <div className="mx-auto max-w-7xl px-4 py-6 sm:px-6">
         {denied && (
-          <p className="mb-4 rounded-xl bg-danger/10 px-4 py-3 text-sm font-semibold text-danger">Your role doesn&apos;t include that page. Ask the owner if you need it.</p>
+          <p className="mb-4 rounded-xl bg-danger/10 px-4 py-3 text-sm font-semibold text-danger">
+            Your role doesn&apos;t include that page. Ask the owner if you need
+            it.
+          </p>
         )}
         {head}
         <div className="mt-5 grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,25rem)]">
@@ -345,7 +523,11 @@ export default async function Overview({ searchParams }: { searchParams: Promise
                 tone="green"
                 label="Fee received this month"
                 value={ngnShort(feeNow)}
-                sub={feeChange === null ? `So far in ${months.cur.label}` : `${feeChange >= 0 ? "▲" : "▼"} ${Math.abs(feeChange)}% on ${months.prev.label}`}
+                sub={
+                  feeChange === null
+                    ? `So far in ${months.cur.label}`
+                    : `${feeChange >= 0 ? "▲" : "▼"} ${Math.abs(feeChange)}% on ${months.prev.label}`
+                }
               />
               <Kpi
                 href="/admin/files?f=port"
@@ -353,18 +535,36 @@ export default async function Overview({ searchParams }: { searchParams: Promise
                 tone={late.length ? "danger" : "sea"}
                 label="At the port"
                 value={String(portFiles.length)}
-                sub={late.length || soon.length ? `${late.length} past free days · ${soon.length} close` : "None near the free-day limit"}
+                sub={
+                  late.length || soon.length
+                    ? `${late.length} past free days · ${soon.length} close`
+                    : "None near the free-day limit"
+                }
               />
             </div>
-            <Panel title="Look at these first" action={<span className="rounded-full bg-mist px-2 py-0.5 text-xs font-bold text-ink-2">{alerts.length}</span>}>
+            <Panel
+              title="Look at these first"
+              action={
+                <span className="rounded-full bg-mist px-2 py-0.5 text-xs font-bold text-ink-2">
+                  {alerts.length}
+                </span>
+              }
+            >
               {alerts.length === 0 ? (
-                <p className="py-6 text-center text-sm text-ink-2">All clear. Nothing needs attention right now.</p>
+                <p className="py-6 text-center text-sm text-ink-2">
+                  All clear. Nothing needs attention right now.
+                </p>
               ) : (
                 <ul className="grid gap-1 sm:grid-cols-2">
                   {alerts.map((al, i) => (
                     <li key={i}>
-                      <Link href={al.href} className="flex items-center gap-3 rounded-xl p-2 text-sm hover:bg-mist">
-                        <span className={`grid size-8 shrink-0 place-items-center rounded-lg ${TONE[al.tone]}`}>
+                      <Link
+                        href={al.href}
+                        className="flex items-center gap-3 rounded-xl p-2 text-sm hover:bg-mist"
+                      >
+                        <span
+                          className={`grid size-8 shrink-0 place-items-center rounded-lg ${TONE[al.tone]}`}
+                        >
                           <Icon name={al.icon} className="size-4" />
                         </span>
                         <span className="min-w-0 flex-1">{al.text}</span>
@@ -375,12 +575,17 @@ export default async function Overview({ searchParams }: { searchParams: Promise
               )}
             </Panel>
           </div>
-          <aside className="flex min-w-0 flex-col gap-4" aria-label="Services and spending">
+          <aside
+            className="flex min-w-0 flex-col gap-4"
+            aria-label="Services and spending"
+          >
             <Donut
               title="Most used services"
               period={period}
               slices={serviceSlices(mixData.byService)}
-              centre={String(mixData.byService.reduce((t, r) => t + r.bookings, 0))}
+              centre={String(
+                mixData.byService.reduce((t, r) => t + r.bookings, 0),
+              )}
               unit={(v) => String(v)}
               note="Bookings by service, with our fee earned on each."
               more="/admin/analytics"
@@ -400,6 +605,22 @@ export default async function Overview({ searchParams }: { searchParams: Promise
             )}
           </aside>
         </div>
+        {open.length > 0 && (
+          <div className="mt-6">
+            <RouteMap
+              title={`Open files on the route (${open.length})`}
+              dots={open.map((s) => ({
+                id: s.id,
+                label: s.ref,
+                sub: `${fileTitleShort(s)} · ${PHASE_LABEL[phaseOf(s).phase]}`,
+                href: `${BASE_PATH}/admin/shipments/${s.id}`,
+                pos: routePosition(s),
+                tone:
+                  s.status === "issue" || s.delay_reason ? "warn" : undefined,
+              }))}
+            />
+          </div>
+        )}
         <div className="mt-6">
           <AnalyticsBody sp={sp} embedded />
         </div>
@@ -410,20 +631,36 @@ export default async function Overview({ searchParams }: { searchParams: Promise
   return (
     <div className="mx-auto max-w-7xl px-4 py-6 sm:px-6">
       {denied && (
-        <p className="mb-4 rounded-xl bg-danger/10 px-4 py-3 text-sm font-semibold text-danger">Your role doesn&apos;t include that page. Ask the owner if you need it.</p>
+        <p className="mb-4 rounded-xl bg-danger/10 px-4 py-3 text-sm font-semibold text-danger">
+          Your role doesn&apos;t include that page. Ask the owner if you need
+          it.
+        </p>
       )}
       {head}
       {strip()}
 
-      <div className={`mt-6 grid grid-cols-2 gap-3 sm:gap-4 ${seeMoney ? "lg:grid-cols-5" : "lg:grid-cols-4"}`}>
-        <Kpi href="/admin/files" icon="files" tone="navy" label="Open files" value={String(open.length)} sub={`${open.filter((s) => s.status === "issue").length} with an issue`} />
+      <div
+        className={`mt-6 grid grid-cols-2 gap-3 sm:gap-4 ${seeMoney ? "lg:grid-cols-5" : "lg:grid-cols-4"}`}
+      >
+        <Kpi
+          href="/admin/files"
+          icon="files"
+          tone="navy"
+          label="Open files"
+          value={String(open.length)}
+          sub={`${open.filter((s) => s.status === "issue").length} with an issue`}
+        />
         <Kpi
           href="/admin/files?f=due"
           icon="finance"
           tone="amber"
           label="Payments due"
           value={String(payments.length)}
-          sub={seeMoney ? `${ngnShort(dueTotal)} · ${overdue.length} overdue` : `${overdue.length} overdue`}
+          sub={
+            seeMoney
+              ? `${ngnShort(dueTotal)} · ${overdue.length} overdue`
+              : `${overdue.length} overdue`
+          }
         />
         {seeMoney && (
           <Kpi
@@ -432,7 +669,11 @@ export default async function Overview({ searchParams }: { searchParams: Promise
             tone="green"
             label="Fee earned this month"
             value={ngnShort(thisMonth?.feeEarned ?? 0)}
-            sub={change === null ? `Cash in ${ngnShort(thisMonth?.cashIn ?? 0)}` : `${change >= 0 ? "▲" : "▼"} ${Math.abs(change)}% on last month`}
+            sub={
+              change === null
+                ? `Cash in ${ngnShort(thisMonth?.cashIn ?? 0)}`
+                : `${change >= 0 ? "▲" : "▼"} ${Math.abs(change)}% on last month`
+            }
           />
         )}
         <Kpi
@@ -441,7 +682,11 @@ export default async function Overview({ searchParams }: { searchParams: Promise
           tone={late.length ? "danger" : "sea"}
           label="At the port"
           value={String(portFiles.length)}
-          sub={late.length || soon.length ? `${late.length} past free days · ${soon.length} close` : "None near the free-day limit"}
+          sub={
+            late.length || soon.length
+              ? `${late.length} past free days · ${soon.length} close`
+              : "None near the free-day limit"
+          }
         />
         <Kpi
           href="/admin/approvals"
@@ -457,34 +702,68 @@ export default async function Overview({ searchParams }: { searchParams: Promise
       <div className="mt-4 grid gap-4 lg:grid-cols-3">
         {seeMoney ? (
           <>
-            <Panel title="Bookings per month" action={<span className="text-xs text-ink-2">Last 6 months</span>}>
-              <Columns data={six.map((m) => ({ label: m.label, v: m.bookings }))} fmt={(n) => String(n)} color="#1d5fa8" label="Bookings per month" />
+            <Panel
+              title="Bookings per month"
+              action={<span className="text-xs text-ink-2">Last 6 months</span>}
+            >
+              <Columns
+                data={six.map((m) => ({ label: m.label, v: m.bookings }))}
+                fmt={(n) => String(n)}
+                color="#1d5fa8"
+                label="Bookings per month"
+              />
             </Panel>
             <Panel
               title="Fee earned per month"
               action={
-                <Link href="/admin/analytics" className="text-xs font-bold text-sea hover:underline">
+                <Link
+                  href="/admin/analytics"
+                  className="text-xs font-bold text-sea hover:underline"
+                >
                   Full analytics →
                 </Link>
               }
             >
-              <Columns data={six.map((m) => ({ label: m.label, v: m.feeEarned }))} fmt={ngnShort} color="#00a65a" label="Fee earned per month" />
+              <Columns
+                data={six.map((m) => ({ label: m.label, v: m.feeEarned }))}
+                fmt={ngnShort}
+                color="#00a65a"
+                label="Fee earned per month"
+              />
             </Panel>
           </>
         ) : (
           <Panel title="Open files by service" className="lg:col-span-2">
-            <Bars rows={serviceRows} color="#1d5fa8" empty="No open files yet." />
+            <Bars
+              rows={serviceRows}
+              color="#1d5fa8"
+              empty="No open files yet."
+            />
           </Panel>
         )}
-        <Panel title="Look at these first" action={<span className="rounded-full bg-mist px-2 py-0.5 text-xs font-bold text-ink-2">{alerts.length}</span>}>
+        <Panel
+          title="Look at these first"
+          action={
+            <span className="rounded-full bg-mist px-2 py-0.5 text-xs font-bold text-ink-2">
+              {alerts.length}
+            </span>
+          }
+        >
           {alerts.length === 0 ? (
-            <p className="py-6 text-center text-sm text-ink-2">All clear. Nothing needs attention right now.</p>
+            <p className="py-6 text-center text-sm text-ink-2">
+              All clear. Nothing needs attention right now.
+            </p>
           ) : (
             <ul className="flex flex-col gap-2">
               {alerts.map((al, i) => (
                 <li key={i}>
-                  <Link href={al.href} className="flex items-center gap-3 rounded-xl p-2 text-sm hover:bg-mist">
-                    <span className={`grid size-8 shrink-0 place-items-center rounded-lg ${TONE[al.tone]}`}>
+                  <Link
+                    href={al.href}
+                    className="flex items-center gap-3 rounded-xl p-2 text-sm hover:bg-mist"
+                  >
+                    <span
+                      className={`grid size-8 shrink-0 place-items-center rounded-lg ${TONE[al.tone]}`}
+                    >
                       <Icon name={al.icon} className="size-4" />
                     </span>
                     <span className="min-w-0 flex-1">{al.text}</span>
@@ -500,21 +779,39 @@ export default async function Overview({ searchParams }: { searchParams: Promise
         <Panel
           title="Open files by stage"
           action={
-            <Link href="/admin/files" className="text-xs font-bold text-sea hover:underline">
+            <Link
+              href="/admin/files"
+              className="text-xs font-bold text-sea hover:underline"
+            >
               All files →
             </Link>
           }
         >
-          <Bars rows={a.pipeline.slice(0, 7).map((p) => ({ label: p.stage, n: p.n }))} color="#1d5fa8" empty="No open files yet." />
+          <Bars
+            rows={a.pipeline
+              .slice(0, 7)
+              .map((p) => ({ label: p.stage, n: p.n }))}
+            color="#1d5fa8"
+            empty="No open files yet."
+          />
         </Panel>
         {seeMoney && (
           <Panel title="Open files by service">
-            <Bars rows={serviceRows} color="#00a65a" empty="No open files yet." />
+            <Bars
+              rows={serviceRows}
+              color="#00a65a"
+              empty="No open files yet."
+            />
           </Panel>
         )}
-        <Panel title="Recent activity" className={seeMoney ? "" : "lg:col-span-2"}>
+        <Panel
+          title="Recent activity"
+          className={seeMoney ? "" : "lg:col-span-2"}
+        >
           {events.length === 0 ? (
-            <p className="py-6 text-center text-sm text-ink-2">No activity yet.</p>
+            <p className="py-6 text-center text-sm text-ink-2">
+              No activity yet.
+            </p>
           ) : (
             <ol className="relative flex flex-col gap-3 border-l-2 border-line pl-4 text-sm">
               {events.map((e) => {
@@ -526,14 +823,25 @@ export default async function Overview({ searchParams }: { searchParams: Promise
                     />
                     <p>
                       {s ? (
-                        <Link href={`/admin/shipments/${s.id}`} className="font-bold text-sea hover:underline">
+                        <Link
+                          href={`/admin/shipments/${s.id}`}
+                          className="font-bold text-sea hover:underline"
+                        >
                           {s.ref}
                         </Link>
                       ) : (
                         "A file"
                       )}{" "}
-                      {e.kind === "completed" ? "reached" : e.kind === "issue" ? "issue at" : e.kind === "delay" ? "delay at" : "update at"}{" "}
-                      {s ? stageTitle(s.service, e.stage) : `stage ${e.stage}`}
+                      {e.kind === "completed"
+                        ? "reached"
+                        : e.kind === "issue"
+                          ? "issue at"
+                          : e.kind === "delay"
+                            ? "delay at"
+                            : "update at"}{" "}
+                      {s
+                        ? stageTitle(s.service, e.stage, s.cargo)
+                        : `stage ${e.stage}`}
                     </p>
                     <p className="text-xs text-ink-2">
                       {e.actor_name} · {dateTime(e.created_at)}
@@ -548,3 +856,8 @@ export default async function Overview({ searchParams }: { searchParams: Promise
     </div>
   );
 }
+
+const fileTitleShort = (s: Shipment) =>
+  s.cargo
+    ? `Container ${s.cargo.container_no || ""}`.trim()
+    : `${s.vehicle.year} ${s.vehicle.make} ${s.vehicle.model}`;

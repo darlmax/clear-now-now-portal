@@ -11,6 +11,8 @@ const naira = (n: number) => `₦${Math.round(n).toLocaleString("en-NG")}`;
 export function ProfitShareEditor({ value, net }: { value: ProfitShare; net: number }) {
   const [v, setV] = useState<ProfitShare>(value);
   const [msg, setMsg] = useState<R>();
+  const [from, setFrom] = useState(() => new Date().toISOString().slice(0, 7));
+  const [reason, setReason] = useState("");
   const [pending, start] = useTransition();
   const total = Math.round(v.partners.reduce((a, p) => a + (Number(p.pct) || 0), 0) * 100) / 100;
   const setP = (i: number, patch: Partial<Partner>) =>
@@ -98,9 +100,20 @@ export function ProfitShareEditor({ value, net }: { value: ProfitShare; net: num
           </ul>
         )}
       </div>
+      <div className="grid gap-3 sm:grid-cols-2">
+        <label className="field">
+          <span>Applies from (month)</span>
+          <input className="input" type="month" value={from} onChange={(e) => setFrom(e.target.value)} />
+        </label>
+        <label className="field">
+          <span>Reason (shown to the other founder)</span>
+          <input className="input" value={reason} onChange={(e) => setReason(e.target.value)} />
+        </label>
+      </div>
+      <p className="text-xs text-ink-2">Earlier months keep the split that applied then. A change needs both founders and can&apos;t start in a month that is already closed.</p>
       <Status s={msg} />
-      <button type="button" className="btn-primary self-start !py-2" disabled={pending} onClick={() => start(async () => setMsg(await saveProfitShareAction(v)))}>
-        {pending ? "Saving…" : "Save profit share"}
+      <button type="button" className="btn-primary self-start !py-2" disabled={pending} onClick={() => start(async () => setMsg(await saveProfitShareAction({ ...v, effective_from: from, reason })))}>
+        {pending ? "Sending…" : "Propose this profit share"}
       </button>
     </div>
   );

@@ -1,10 +1,10 @@
 "use server";
 import { revalidatePath } from "next/cache";
-import { audit } from "@/lib/audit";
 import { permOrError } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { isCustomRole, OWNER_ONLY, PERMS, STAFF_ROLES, type Perm, type RoleOverrides } from "@/lib/roles";
-import { getConfig, setConfig } from "@/lib/settings";
+import { requestProtected } from "@/lib/protected";
+import { getConfig } from "@/lib/settings";
 
 type R = { error?: string; ok?: string } | undefined;
 
@@ -34,12 +34,8 @@ export async function saveRolesAction(next: RoleOverrides): Promise<R> {
     if (holders.length) return { error: `Move ${holders.map((h) => h.full_name).join(", ")} to another role first.` };
   }
   if (JSON.stringify(before) === JSON.stringify(out)) return { ok: "No change." };
-  await setConfig("roles", out, a.user.id);
   const changed = [...new Set([...Object.keys(before), ...Object.keys(out)])].filter((k) => JSON.stringify(before[k]) !== JSON.stringify(out[k]));
-  await audit(a.user, "roles.changed", "app_config", "roles", {
-    before: Object.fromEntries(changed.map((k) => [k, before[k] ?? null])),
-    after: Object.fromEntries(changed.map((k) => [k, out[k] ?? null])),
-  });
+  const r = await requestProtected(a.user, { action: "roles_save", roles: out }, `Change permissions for ${changed.map((k) => out[k]?.label || before[k]?.label || k).join(", ")}`, "");
   revalidatePath("/admin", "layout");
-  return { ok: "Saved. Staff see the change on their next page." };
+  return r;
 }

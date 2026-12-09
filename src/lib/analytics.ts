@@ -110,7 +110,7 @@ export async function analytics(f: AnalyticsFilter, now = new Date()) {
   const active = files.filter((x) => x.s.status === "active" || x.s.status === "issue");
   const pipeMap = new Map<string, number>();
   for (const x of active) {
-    const next = stagesFor(x.s.service).find((st) => st.no === x.s.current_stage + 1);
+    const next = stagesFor(x.s.service, x.s.cargo).find((st) => st.no === x.s.current_stage + 1);
     const k = next ? next.title : "Final checks";
     pipeMap.set(k, (pipeMap.get(k) ?? 0) + 1);
   }
@@ -123,7 +123,7 @@ export async function analytics(f: AnalyticsFilter, now = new Date()) {
     const ev = doneEvents.filter((e) => e.shipment_id === x.s.id).sort((a, b) => a.created_at.localeCompare(b.created_at));
     let prev = x.s.created_at;
     for (const e of ev) {
-      const st = stagesFor(x.s.service).find((s) => s.no === e.stage);
+      const st = stagesFor(x.s.service, x.s.cargo).find((s) => s.no === e.stage);
       if (!st) continue;
       if (inRange(e.created_at)) {
         const row = stageTimes.get(st.key) ?? { title: st.title, typical: st.days, days: [] };

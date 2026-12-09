@@ -6,6 +6,7 @@ import { db, nowIso } from "./db";
 import { setContentOverrides, type ContentOverrides } from "./content";
 import { HOMEPAGE_DEFAULT, MESSAGES_DEFAULT, PAGES_DEFAULT, QUOTE_DEFAULT, type HomepageText, type MessagesText, type PagesText, type QuoteText } from "./content-defaults";
 import type { GateConfig } from "./stages";
+import { GOVERNANCE_DEFAULT, type Governance } from "./governance-defaults";
 import type { Service } from "./types";
 
 /**
@@ -74,9 +75,19 @@ export type ConfigShape = {
   messages: MessagesText;
   /** Finance > Profit & loss: what is set aside for tax, what stays in the business, and each partner's share of the rest. */
   profit_share: ProfitShare;
+  /** Founders' rules: spending limits, finance officer, emergency rule, bank accounts. Changed only with both founders. */
+  governance: Governance;
+  /** How our fee becomes earned revenue (the accountant decides): "cash" when paid, or "delivery" when the file is delivered. */
+  revenue_rule: { basis: "cash" | "delivery"; confirmed_by_accountant: boolean; note: string };
 };
 export type Partner = { name: string; pct: number; note: string };
-export type ProfitShare = { tax_pct: number; retain_pct: number; partners: Partner[]; categories: string[] };
+export type ProfitShareVersion = { effective_from: string; tax_pct: number; retain_pct: number; partners: Partner[] };
+export type ProfitShare = { tax_pct: number; retain_pct: number; partners: Partner[]; categories: string[]; history?: ProfitShareVersion[] };
+/** The split that applied in a given month (YYYY-MM): changes have effective dates and never rewrite earlier months. */
+export function shareFor(ps: ProfitShare, month: string): ProfitShareVersion {
+  const h = (ps.history ?? []).filter((v) => v.effective_from <= month).sort((a, b) => (a.effective_from < b.effective_from ? -1 : 1));
+  return h.pop() ?? { effective_from: "2000-01", tax_pct: ps.tax_pct, retain_pct: ps.retain_pct, partners: ps.partners };
+}
 export const EXPENSE_CATEGORIES = suggestedList();
 export type Testimonial = { name: string; detail: string; quote: string };
 
@@ -167,6 +178,8 @@ export const CONFIG_DEFAULTS: ConfigShape = {
     ],
     categories: EXPENSE_CATEGORIES,
   },
+  governance: GOVERNANCE_DEFAULT,
+  revenue_rule: { basis: "delivery", confirmed_by_accountant: false, note: "" },
 };
 
 export const getConfig = cache(async <K extends keyof ConfigShape>(key: K): Promise<ConfigShape[K]> => {

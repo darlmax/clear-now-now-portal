@@ -1,3 +1,4 @@
+import { fileTitle } from "@/lib/file-title";
 import { notFound } from "next/navigation";
 import { Logo } from "@/components/Logo";
 import { PrintButton } from "@/components/PrintButton";
@@ -34,7 +35,7 @@ export default async function ReceiptPage({ params }: { params: Promise<{ id: st
           <dd className="font-semibold">{owner?.full_name}</dd>
           <dt className="text-ink-2">File</dt>
           <dd className="font-semibold">
-            {s.ref} · {s.vehicle.year} {s.vehicle.make} {s.vehicle.model}
+            {s.ref} · {fileTitle(s)}
           </dd>
           <dt className="text-ink-2">VIN</dt>
           <dd className="font-mono">{s.vehicle.vin}</dd>
