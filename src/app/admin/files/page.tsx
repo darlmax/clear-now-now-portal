@@ -14,6 +14,8 @@ export const metadata = { title: "Staff · Files" };
 const FILTERS = [
   ["all", "All open"],
   ["mine", "Mine"],
+  ["new", "New bookings"],
+  ["docs", "Documents to check"],
   ["review", "Manual review"],
   ["issue", "Issue or delay"],
   ["due", "Payment due"],
@@ -28,12 +30,14 @@ export default async function AdminHome({
 }) {
   const { f = "all", q = "" } = await searchParams;
   const me = await requirePerm("shipments.view", "/admin/files");
-  const [ships, due, profiles, pt] = await Promise.all([
+  const [ships, due, profiles, pt, docsPending] = await Promise.all([
     db.list("shipments", { order: ["updated_at", "desc"] }),
     db.list("payments", { where: { status: "due" } }),
     db.list("profiles"),
     getConfig("port_times"),
+    db.list("documents", { where: { review_status: "pending" } }),
   ]);
+  const docIds = new Set(docsPending.filter((d) => !d.purged_at).map((d) => d.shipment_id));
   const dueIds = new Set(due.map((p) => p.shipment_id));
   const open = (s: Shipment) =>
     s.status !== "completed" && s.status !== "cancelled";
@@ -45,6 +49,8 @@ export default async function AdminHome({
     all: open,
     mine: (s) =>
       open(s) && (s.assigned_to === me.id || s.escalation_owner === me.id),
+    new: (s) => open(s) && s.current_stage <= 1,
+    docs: (s) => open(s) && docIds.has(s.id),
     review: (s) =>
       s.review_status === "pending" || s.review_status === "rejected",
     issue: (s) => open(s) && (s.status === "issue" || !!s.delay_reason),

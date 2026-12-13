@@ -171,7 +171,7 @@ export async function bookCargoAction(_: R, fd: FormData): Promise<R> {
   await db.insert("stage_events", stageEvent({ id: uid(), shipment_id: id, stage: 1, kind: "completed", note: `Booked from container quote ${q.ref}. Agreement ${AGREEMENT_VERSION} accepted. Please upload the cargo documents.`, proof_path: `quote/${q.ref}`, proof_name: `Quote ${q.ref}`, created_by: user.id, actor_name: user.full_name, created_at: now }));
   await db.update("cargo_enquiries", { id: e.id }, { status: "closed", shipment_id: id, user_id: user.id, updated_at: now });
   await audit(user, "shipment.booked", "shipment", id, { shipmentId: id, after: { ref: shipRef, quote: q.ref, total: q.total_ngn, cargo: e.ref } });
-  await notifyStaff("New container booking", `${user.full_name} accepted container quote ${q.ref} (${e.ref}), ₦${Math.round(q.total_ngn).toLocaleString()}.`, `/admin/shipments/${id}`);
+  await notifyStaff("New container booking", `${user.full_name} accepted container quote ${q.ref} (${e.ref}), ₦${Math.round(q.total_ngn).toLocaleString()}.`, `/admin/shipments/${id}`, "shipments.assign");
   redirect(`/shipments/${id}?booked=1`);
 }
 

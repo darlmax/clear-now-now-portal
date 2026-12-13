@@ -88,6 +88,7 @@ export async function bookAction(_: { error?: string } | undefined, fd: FormData
     review.length ? "New booking: manual review needed" : "New booking",
     `${user.full_name} booked a ${q.input.year} ${q.input.make} ${q.input.model} (VIN ${vin}) from quote ${q.ref}, ₦${Math.round(q.total_ngn).toLocaleString()}.${review.length ? ` Review: ${review.join(" ")}` : ""}`,
     `/admin/shipments/${id}`,
+    review.length ? ["shipments.assign", "review.clear"] : "shipments.assign",
   );
   redirect(`/shipments/${id}?booked=1`);
 }

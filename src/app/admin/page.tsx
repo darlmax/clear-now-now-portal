@@ -227,7 +227,7 @@ function Attention({
         </h2>
       </div>
       <div
-        className={`mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3 ${narrow ? "xl:grid-cols-5" : "lg:grid-cols-5"}`}
+        className={`mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4 ${narrow ? "2xl:grid-cols-7" : "lg:grid-cols-7"}`}
       >
         {items.map((i) => (
           <Link
@@ -312,18 +312,23 @@ export default async function Overview({
     );
 
   const now = new Date();
-  const [a, ships, payments, approvals, events, pt] = await Promise.all([
+  const [a, ships, payments, approvals, events, pt, docsPending] = await Promise.all([
     analytics({ days: "30" }, now),
     db.list("shipments", { order: ["updated_at", "desc"] }),
     db.list("payments", { where: { status: "due" } }),
     db.list("approvals", { where: { status: "pending" } }),
     db.list("stage_events", { order: ["created_at", "desc"], limit: 6 }),
     getConfig("port_times"),
+    db.list("documents", { where: { review_status: "pending" } }),
   ]);
   const open = ships.filter(
     (s) => s.status === "active" || s.status === "issue",
   );
   const byId = new Map(ships.map((s) => [s.id, s]));
+  // New bookings: files still at stage 1 (documents not yet checked). Documents to check: client uploads waiting for staff.
+  const fresh = open.filter((s) => s.current_stage <= 1);
+  const docsWaiting = docsPending.filter((d) => !d.purged_at && open.some((s) => s.id === d.shipment_id));
+  const docFiles = Array.from(new Set(docsWaiting.map((d) => d.shipment_id)));
   const inPort = (s: Shipment) => {
     const arr = stageByKey(s.service, "arrived", s.cargo);
     return !!arr && s.current_stage >= arr.no;
@@ -370,6 +375,23 @@ export default async function Overview({
       text: `${byId.get(p.shipment_id)?.ref ?? "A file"}: payment overdue${seeMoney ? `, ${ngn(p.amount_ngn)}` : ""}`,
       href: `/admin/shipments/${p.shipment_id}`,
     })),
+    ...fresh
+      .filter((s) => !s.assigned_to)
+      .map((s) => ({
+        tone: "amber" as Tone,
+        icon: "files" as IconName,
+        text: `${s.ref}: new booking, no file owner yet`,
+        href: `/admin/shipments/${s.id}`,
+      })),
+    ...docFiles.map((id) => {
+      const n = docsWaiting.filter((d) => d.shipment_id === id).length;
+      return {
+        tone: "sea" as Tone,
+        icon: "audit" as IconName,
+        text: `${byId.get(id)?.ref ?? "A file"}: ${n} document${n > 1 ? "s" : ""} to check`,
+        href: `/admin/shipments/${id}#documents`,
+      };
+    }),
     ...open
       .filter((s) => s.review_status === "pending")
       .map((s) => ({
@@ -411,6 +433,20 @@ export default async function Overview({
           n: mine.length,
           sub: "Maker-checker requests for you",
           href: "/admin/approvals",
+          tone: "amber",
+        },
+        {
+          label: "New bookings",
+          n: fresh.length,
+          sub: `${fresh.filter((s) => !s.assigned_to).length} without a file owner`,
+          href: "/admin/files?f=new",
+          tone: "amber",
+        },
+        {
+          label: "Documents to check",
+          n: docsWaiting.length,
+          sub: `On ${docFiles.length} file${docFiles.length === 1 ? "" : "s"}`,
+          href: "/admin/files?f=docs",
           tone: "amber",
         },
         {

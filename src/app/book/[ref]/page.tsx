@@ -1,7 +1,7 @@
 import { notFound, redirect } from "next/navigation";
 import { Agreement } from "@/components/Agreement";
 import { BookForm } from "@/components/BookForm";
-import { requireUser } from "@/lib/auth";
+import { getUser, requireUser } from "@/lib/auth";
 import { AGREEMENT_VERSION } from "@/lib/config";
 import { db } from "@/lib/db";
 import { date, ngn } from "@/lib/format";
@@ -12,6 +12,8 @@ export const metadata = { title: "Book your quote" };
 
 export default async function BookPage({ params }: { params: Promise<{ ref: string }> }) {
   const { ref } = await params;
+  // Most people booking a quote are new: send them to create an account first (sign in is one tap from there).
+  if (!(await getUser())) redirect(`/signup?next=${encodeURIComponent(`/book/${ref}`)}`);
   const user = await requireUser(`/book/${ref}`);
   const q = await db.get("quotes", { ref });
   if (!q) notFound();

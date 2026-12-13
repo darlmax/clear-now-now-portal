@@ -6,13 +6,14 @@ import { requireUser } from "@/lib/auth";
 import { PAYSTACK_SECRET_KEY, SIMULATE_PAYMENTS, SITE_URL } from "@/lib/config";
 import { db, nowIso, uid } from "@/lib/db";
 import { message, stageEvent } from "@/lib/factory";
-import { notifyClient, notifyStaff, sendEmail } from "@/lib/notify";
+import { notifyClient, notifyFileStaff, sendEmail } from "@/lib/notify";
 import { markPaid } from "@/lib/payments";
 import { initializePayment } from "@/lib/paystack";
 import { getShipmentFor, randomRef, touchShipment } from "@/lib/portal";
 import { can, isStaff } from "@/lib/roles";
 import { docChecklist } from "@/lib/stages";
 import { saveUpload } from "@/lib/storage";
+import type { Shipment } from "@/lib/types";
 
 type R = { error?: string; ok?: string } | undefined;
 
@@ -33,10 +34,42 @@ export async function uploadDocAction(_: R, fd: FormData): Promise<R> {
   } catch (e) {
     return { error: (e as Error).message };
   }
-  if (!isStaff(user.role)) await notifyStaff(`New document on ${s.ref}`, `${user.full_name} uploaded a document (${kind}).`, `/admin/shipments/${s.id}`);
+  if (!isStaff(user.role)) await tellStaffAboutUpload(s, user, kind);
   revalidatePath(`/shipments/${s.id}`);
   revalidatePath(`/admin/shipments/${s.id}`);
   return { ok: "Uploaded and stored encrypted. Our team will check it." };
+}
+
+/**
+ * Staff emails for client uploads, kept to two per batch: one when documents start arriving
+ * (nothing else uploaded in the last 30 minutes) and one when the last required document is in.
+ * They go to the file's owner, or until one is set, to staff who can open ID and tax documents.
+ */
+async function tellStaffAboutUpload(s: Shipment, user: { id: string; full_name: string }, kind: string) {
+  const list = docChecklist(s.service, s.cargo);
+  const docs = (await db.list("documents", { where: { shipment_id: s.id } })).filter((d) => !d.purged_at);
+  const required = list.filter((d) => d.required).map((d) => d.kind);
+  const usable = (ds: typeof docs) => new Set(ds.filter((d) => d.review_status !== "rejected").map((d) => d.kind));
+  const newest = docs.reduce((a, d) => (d.created_at > a.created_at ? d : a), docs[0]);
+  const before = docs.filter((d) => d.id !== newest?.id);
+  const inNow = required.filter((k) => usable(docs).has(k)).length;
+  const inBefore = required.filter((k) => usable(before).has(k)).length;
+  const label = list.find((d) => d.kind === kind)?.label.split(" (")[0].split(".")[0] ?? "a document";
+  const link = `/admin/shipments/${s.id}#documents`;
+  if (required.length && inNow === required.length && inBefore < required.length) {
+    await notifyFileStaff(s, `All documents in on ${s.ref}: ready to check`, `${user.full_name} has uploaded all ${required.length} required documents. Please check each one and complete the documents stage.`, link, "docs.sensitive");
+    return;
+  }
+  const since = Date.now() - 30 * 60_000;
+  const recent = before.some((d) => d.uploaded_by === user.id && new Date(d.created_at).getTime() > since);
+  if (recent) return;
+  await notifyFileStaff(
+    s,
+    `Documents arriving on ${s.ref}`,
+    `${user.full_name} uploaded ${label}. ${inNow} of ${required.length} required documents are in. More may follow: you will get one more email when all are in.`,
+    link,
+    "docs.sensitive",
+  );
 }
 
 /** Staff check of one uploaded file: checked, or rejected with a reason the client sees. */
@@ -87,7 +120,7 @@ export async function sendMessageAction(_: R, fd: FormData): Promise<R> {
       if (p?.active) await sendEmail(null, p.email, `[Clear Now Now staff] Internal note on ${s.ref}`, `${user.full_name}: ${body}\n\nOpen the file: ${SITE_URL}/admin/shipments/${s.id}`);
     }
   } else if (staff) await notifyClient(s.user_id, "new_message", { ref: s.ref }, `/shipments/${s.id}`);
-  else await notifyStaff(`New message on ${s.ref}`, `${user.full_name} wrote: ${body}`, `/admin/shipments/${s.id}`);
+  else await notifyFileStaff(s, `New message on ${s.ref}`, `${user.full_name} wrote: ${body}`, `/admin/shipments/${s.id}`, "messages.client");
   revalidatePath(`/shipments/${s.id}`);
   revalidatePath(`/admin/shipments/${s.id}`);
   return { ok: internal ? "Internal note saved (not visible to the client)." : "Sent." };
@@ -146,7 +179,7 @@ export async function firmQuoteDecisionAction(fd: FormData) {
     }),
   );
   await audit(user, accept ? "firm_quote.accepted" : "firm_quote.declined", "shipment", s.id, { shipmentId: s.id, after: { total: s.firm_total_ngn } });
-  await notifyStaff(`Firm quote ${accept ? "accepted" : "declined"} on ${s.ref}`, `${user.full_name} ${accept ? "accepted" : "declined"} the firm quote of ₦${Math.round(s.firm_total_ngn ?? 0).toLocaleString()}.`, `/admin/shipments/${s.id}`);
+  await notifyFileStaff(s, `Firm quote ${accept ? "accepted" : "declined"} on ${s.ref}`, `${user.full_name} ${accept ? "accepted" : "declined"} the firm quote of ₦${Math.round(s.firm_total_ngn ?? 0).toLocaleString()}.`, `/admin/shipments/${s.id}`, "firmquote.send");
   revalidatePath(`/shipments/${s.id}`);
   redirect(`/shipments/${s.id}`);
 }

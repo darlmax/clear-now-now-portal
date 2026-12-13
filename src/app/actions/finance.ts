@@ -7,7 +7,7 @@ import { permOrError, requireStaff, requireUser } from "@/lib/auth";
 import { db, nowIso, uid } from "@/lib/db";
 import { payment } from "@/lib/factory";
 import { fetchMarketRate, proposeFx, FX_KINDS, FX_LABEL, fxCurrency } from "@/lib/fx";
-import { notifyClient, notifyStaff } from "@/lib/notify";
+import { notifyClient, notifyFileStaff } from "@/lib/notify";
 import { getShipmentFor, touchShipment } from "@/lib/portal";
 import { setting } from "@/lib/settings";
 import { saveUpload } from "@/lib/storage";
@@ -93,7 +93,7 @@ export async function clientExtraDecisionAction(fd: FormData) {
   await db.update("payments", { id: p.id, status: "awaiting_client" }, accept ? { status: "due", client_decided_at: nowIso(), due_at: new Date(Date.now() + days * 86_400_000).toISOString() } : { status: "void", client_decided_at: nowIso() });
   await audit(user, accept ? "bill.client_accepted" : "bill.client_queried", "payment", p.id, { shipmentId: s.id, after: { amount_ngn: p.amount_ngn, label: p.label } });
   if (!accept) await touchShipment(s.id, { status: "issue" });
-  await notifyStaff(`Extra charge ${accept ? "accepted" : "queried"} on ${s.ref}`, `${user.full_name} ${accept ? "accepted" : "queried"} "${p.label}" (${naira(p.amount_ngn)}).`, `/admin/shipments/${s.id}`);
+  await notifyFileStaff(s, `Extra charge ${accept ? "accepted" : "queried"} on ${s.ref}`, `${user.full_name} ${accept ? "accepted" : "queried"} "${p.label}" (${naira(p.amount_ngn)}).`, `/admin/shipments/${s.id}`, "shipments.assign", ["payments.confirm"]);
   refresh(s.id);
   redirect(`/shipments/${s.id}`);
 }
