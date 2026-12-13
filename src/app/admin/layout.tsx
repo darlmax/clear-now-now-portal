@@ -11,6 +11,7 @@ const GROUPS: [string, Item[]][] = [
     [
       ["/admin", "Dashboard", null, "overview"],
       ["/admin/files", "Client files", "shipments.view", "files"],
+      ["/admin/quotes", "Saved quotes", "shipments.view", "quotes"],
       ["/admin/approvals", "Approvals", "shipments.view", "approvals"],
       ["/admin/cargo", "Cargo enquiries", "cargo.manage", "cargo"],
       ["/admin/complaints", "Complaints", "messages.client", "complaints"],

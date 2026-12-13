@@ -6,7 +6,7 @@ import { CRON_SECRET, SITE_URL } from "@/lib/config";
 import { db, nowIso } from "@/lib/db";
 import { daysBetween } from "@/lib/format";
 import { fetchMarketRate, proposeFx } from "@/lib/fx";
-import { alertOps, notifyClient, notifyStaff, sendEmail } from "@/lib/notify";
+import { alertOps, notifyClient, notifyFileStaff, notifyStaff, sendEmail } from "@/lib/notify";
 import { requestApproval } from "@/lib/approvals";
 import { alertFounders, govOf } from "@/lib/governance";
 import { getConfig, syncContent } from "@/lib/settings";
@@ -84,7 +84,7 @@ export async function GET(req: Request) {
       await db.update("shipments", { id: s.id }, { port_alert_day: c.day + 1 });
       const which = (c.storageDaysLeft ?? 99) <= (c.demurrageDaysLeft ?? 99) ? "terminal storage" : "shipping-line demurrage";
       const msg = left < 0 ? `${which} has been running for ${-left} day(s)` : left === 0 ? `${which} starts today` : `${which} starts in ${left} day(s)`;
-      await notifyStaff(`Port time on ${s.ref}: ${msg}`, `${fileTitle(s)}, day ${c.day} at ${s.terminal ?? "terminal not set"}.`, `/admin/shipments/${s.id}`);
+      await notifyFileStaff(s, `Port time on ${s.ref}: ${msg}`, `${fileTitle(s)}, day ${c.day} at ${s.terminal ?? "terminal not set"}.`, `/admin/shipments/${s.id}`, "shipments.assign", ["shipments.assign"]);
       await notifyClient(s.user_id, "port_warning", { ref: s.ref, detail: msg }, `/shipments/${s.id}`);
       done.push(`port ${s.ref} ${msg}`);
     }

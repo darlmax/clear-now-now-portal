@@ -172,17 +172,47 @@ export async function templateText(key: string, vars: Record<string, string | nu
 const firstName = (u: Profile) => u.full_name.split(/\s+/)[0] || "there";
 
 /**
- * Email the team about client activity. With `perm`, only staff who hold that permission
- * (e.g. finance for approvals). STAFF_EMAIL, if set, always gets a copy. Never throws.
+ * Email the team about client activity. With `perm` (one or a list), only staff who hold one of
+ * those permissions (e.g. finance for payments), so each role gets the emails it acts on.
+ * `alsoIds` adds named staff (a file's owner). STAFF_EMAIL, if set, always gets a copy. Never throws.
  */
-export async function notifyStaff(subject: string, text: string, link: string, perm?: Perm) {
+export async function notifyStaff(subject: string, text: string, link: string, perm?: Perm | Perm[], alsoIds: string[] = []) {
   try {
-    const staff = (await db.list("profiles")).filter((p) => isStaff(p.role) && p.active && (!perm || can(p.role, perm)));
+    const perms = perm ? (Array.isArray(perm) ? perm : [perm]) : null;
+    const staff = (await db.list("profiles")).filter(
+      (p) => isStaff(p.role) && p.active && (alsoIds.includes(p.id) || !perms || perms.some((x) => can(p.role, x))),
+    );
     const to = Array.from(new Set([...(STAFF_EMAIL ? [STAFF_EMAIL] : []), ...staff.map((p) => p.email)]));
     const url = `${SITE_URL}${link}`;
     await Promise.all(to.map((addr) => sendEmail(null, addr, `[Clear Now Now staff] ${subject}`, `${text}\n\nOpen the file: ${url}`)));
   } catch (e) {
     console.error("staff notify failed", e);
+  }
+}
+
+/**
+ * Email about one client file. Once the file has an owner (or escalation contact), only they
+ * hear about it; until then, staff holding `perm` do. Staff holding an `always` permission are
+ * told either way (e.g. finance about money). Never throws.
+ */
+export async function notifyFileStaff(
+  s: { assigned_to: string | null; escalation_owner: string | null },
+  subject: string,
+  text: string,
+  link: string,
+  perm: Perm | Perm[],
+  always: Perm[] = [],
+) {
+  try {
+    const team = [s.assigned_to, s.escalation_owner].filter((x): x is string => !!x);
+    if (team.length) {
+      const active = (await db.list("profiles")).filter((p) => team.includes(p.id) && p.active && isStaff(p.role));
+      // An empty perm list means "nobody by role": only the named file team (plus any `always` roles).
+      if (active.length) return await notifyStaff(subject, text, link, always, active.map((p) => p.id));
+    }
+    return await notifyStaff(subject, text, link, [...(Array.isArray(perm) ? perm : [perm]), ...always]);
+  } catch (e) {
+    console.error("file staff notify failed", e);
   }
 }
 
